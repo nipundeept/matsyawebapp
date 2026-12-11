@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import {
   Anchor,
   Compass,
   CloudSun,
   Fish,
+  Globe,
   Home,
   Map as MapIcon,
   Menu,
@@ -20,6 +21,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SUPPORTED_LANGUAGES, type AppLanguage } from '../context/translations';
+import { isDemoMode, setDemoMode } from '../context/demoMode';
 import {
   clearAuthTokens,
   devVerifyWhatsappLogin,
@@ -31,6 +33,15 @@ import {
   startWhatsappLogin,
   type WebLoginStartOut,
 } from '../services/api';
+
+// Compact language codes for the header button (full names are shown in the native picker).
+const LANG_SHORT: Record<AppLanguage, string> = {
+  en: 'EN',
+  hi: 'हि',
+  kn: 'ಕ',
+  ml: 'മ',
+  ta: 'த',
+};
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -51,6 +62,17 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [sendingCode, setSendingCode] = useState(false);
   const [devPhone, setDevPhone] = useState('+918867767385');
   const [devVerifying, setDevVerifying] = useState(false);
+  const logoTaps = useRef<number[]>([]);
+
+  // Hidden switch for the Android app (no URL bar): tap the logo 5 times within 3 seconds.
+  const handleLogoTap = () => {
+    const now = Date.now();
+    logoTaps.current = [...logoTaps.current.filter((ts) => now - ts < 3000), now];
+    if (logoTaps.current.length >= 5) {
+      logoTaps.current = [];
+      setDemoMode(!isDemoMode());
+    }
+  };
 
   useEffect(() => {
     setIsLoggedIn(isAuthenticated);
@@ -150,6 +172,14 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { to: '/shore-monitor', label: t.navShore, icon: Radio },
   ];
 
+  const tabItems = [
+    { to: '/', label: t.tabHome, icon: Home, end: true, center: false, danger: false },
+    { to: '/live-tracking', label: t.tabMap, icon: MapIcon, end: false, center: false, danger: false },
+    { to: '/voice-guide', label: t.tabVoice, icon: Mic, end: false, center: true, danger: false },
+    { to: '/sea-weather', label: t.tabWeather, icon: CloudSun, end: false, center: false, danger: false },
+    { to: '/emergency-sos', label: t.tabSos, icon: ShieldAlert, end: false, center: false, danger: true },
+  ];
+
   const isShorePage = location.pathname.startsWith('/shore-monitor');
 
   return (
@@ -167,10 +197,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             >
               <Menu className="w-7 h-7" aria-hidden="true" />
             </button>
-            <Link to="/" className="flex items-center gap-2 min-w-0">
+            <Link to="/" onClick={handleLogoTap} className="flex items-center gap-2 min-w-0">
               <Anchor className="w-7 h-7 text-primary-container shrink-0" aria-hidden="true" />
               <div className="min-w-0">
-                <span className="font-display text-lg font-bold tracking-tight block leading-none truncate">
+                <span className="font-display text-lg font-bold tracking-tight block leading-snug truncate">
                   {t.brandTitle}
                 </span>
                 <span className="text-[11px] font-medium text-primary-container block leading-tight mt-0.5 truncate">
@@ -221,27 +251,36 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               </button>
             )}
 
-            {/* Global Language Switcher */}
-            <label htmlFor="matsya-lang-select" className="sr-only">
-              Select Language
-            </label>
-            <select
-              id="matsya-lang-select"
-              value={lang}
-              onChange={(e) => setLang(e.target.value as AppLanguage)}
-              className="bg-secondary-container text-on-secondary-container font-label text-sm font-bold px-3 py-2.5 rounded-md border border-outline-variant focus:outline-none focus:ring-2 focus:ring-white min-h-[48px] cursor-pointer"
-            >
-              {SUPPORTED_LANGUAGES.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.shortLabel}
-                </option>
-              ))}
-            </select>
+            {/* Global Language Switcher: compact icon + code; opens the native picker on tap */}
+            <div className="relative">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none flex items-center gap-1 bg-secondary-container text-on-secondary-container font-label text-sm font-bold px-3 rounded-md border border-outline-variant min-h-[48px]"
+              >
+                <Globe className="w-5 h-5" />
+                <span className="min-w-[1.5rem] text-center">{LANG_SHORT[lang]}</span>
+              </div>
+              <label htmlFor="matsya-lang-select" className="sr-only">
+                Select Language
+              </label>
+              <select
+                id="matsya-lang-select"
+                value={lang}
+                onChange={(e) => setLang(e.target.value as AppLanguage)}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              >
+                {SUPPORTED_LANGUAGES.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.shortLabel}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             {/* Persistent Red SOS Header Button */}
             <Link
               to="/emergency-sos"
-              className="flex items-center gap-1.5 bg-crimson-danger text-on-error font-label text-sm font-bold px-3.5 py-2.5 rounded-md shadow hover:bg-red-700 active:scale-95 transition min-h-[48px]"
+              className="hidden md:flex items-center gap-1.5 bg-crimson-danger text-on-error font-label text-sm font-bold px-3.5 py-2.5 rounded-md shadow hover:bg-red-700 active:scale-95 transition min-h-[48px]"
             >
               <ShieldAlert className="w-5 h-5" aria-hidden="true" />
               <span>{t.sosBtn}</span>
@@ -502,14 +541,72 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       )}
 
       {/* Page Body */}
-      <main className="flex-1 w-full pb-24">{children}</main>
+      <main className="flex-1 w-full pb-28 md:pb-24">{children}</main>
+
+      {/* Mobile bottom tab bar (thumb-reachable; replaces the floating voice pill on phones) */}
+      <nav
+        aria-label="Primary"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface-container-lowest border-t border-outline-variant shadow-[0_-2px_10px_rgba(15,23,42,0.10)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <ul className="grid grid-cols-5 items-end">
+          {tabItems.map((item) => {
+            const IconComponent = item.icon;
+            return (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    [
+                      'flex flex-col items-center justify-center gap-0.5 min-h-[60px] px-1 text-[12px] font-bold leading-tight transition',
+                      item.danger
+                        ? isActive
+                          ? 'bg-error-container text-error'
+                          : 'text-error'
+                        : isActive
+                          ? 'text-primary'
+                          : 'text-on-surface-variant',
+                    ].join(' ')
+                  }
+                >
+                  {({ isActive }) =>
+                    item.center ? (
+                      <>
+                        <span
+                          className={`-mt-6 flex items-center justify-center w-14 h-14 rounded-full border-4 border-white shadow-lg ${
+                            isActive ? 'bg-primary text-on-primary' : 'bg-primary text-primary-container'
+                          }`}
+                        >
+                          <IconComponent className="w-7 h-7" aria-hidden="true" />
+                        </span>
+                        <span>{item.label}</span>
+                      </>
+                    ) : (
+                      <>
+                        <IconComponent className="w-6 h-6" aria-hidden="true" />
+                        <span>{item.label}</span>
+                        <span
+                          aria-hidden="true"
+                          className={`h-1 w-6 rounded-full ${
+                            isActive ? (item.danger ? 'bg-error' : 'bg-primary') : 'bg-transparent'
+                          }`}
+                        />
+                      </>
+                    )
+                  }
+                </NavLink>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
 
       {/* Persistent Bottom-Right Voice Pill */}
       {location.pathname !== '/voice-guide' && (
         <Link
           to="/voice-guide"
           aria-label={t.voicePill}
-          className="fixed bottom-5 right-5 z-30 flex items-center gap-2.5 bg-primary text-on-primary px-5 py-3.5 rounded-full shadow-xl border-2 border-white hover:bg-slate-800 active:scale-95 transition min-h-[56px]"
+          className="hidden md:flex fixed bottom-5 right-5 z-30 items-center gap-2.5 bg-primary text-on-primary px-5 py-3.5 rounded-full shadow-xl border-2 border-white hover:bg-slate-800 active:scale-95 transition min-h-[56px]"
         >
           <Mic className="w-6 h-6 text-primary-container" aria-hidden="true" />
           <span className="font-label text-label-lg font-bold">{t.voicePill}</span>

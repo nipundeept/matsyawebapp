@@ -1,4 +1,6 @@
+import axios from 'axios';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { getTesterConfig } from './testerAuth';
 import {
   clearAuthTokens,
   completeOnboardingSetup,
@@ -29,6 +31,7 @@ interface AuthContextValue {
     emergency_contact_1: { name: string; phone: string };
     emergency_contact_2: { name: string; phone: string };
   }) => Promise<UserProfileOut>;
+  testerLogin: () => Promise<AuthSessionOut>;
   refreshProfile: () => Promise<void>;
   logout: () => void;
 }
@@ -128,6 +131,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [],
   );
 
+  // Dev/demo convenience: sign in as the configured tester account, creating it on first use.
+  const testerLogin = useCallback(async (): Promise<AuthSessionOut> => {
+    const cfg = getTesterConfig();
+    if (!cfg) {
+      throw new Error(
+        'Tester account not configured. Set VITE_TESTER_PHONE and VITE_TESTER_PASSWORD in frontend/.env.local.',
+      );
+    }
+    let session: AuthSessionOut;
+    try {
+      session = await loginAccount({ phone_number: cfg.phone, password: cfg.password });
+    } catch (err) {
+      // 401 = no such account (or wrong password). Try to create it; a 409 below means the
+      // account exists with a different password, which we surface as-is.
+      if (!axios.isAxiosError(err) || err.response?.status !== 401) throw err;
+      session = await signupAccount({
+        phone_number: cfg.phone,
+        password: cfg.password,
+        full_name: cfg.fullName,
+        role: 'fisherman',
+      });
+    }
+    saveAuthTokens(session.access_token, session.refresh_token);
+
+    if (!session.setup_completed && cfg.contacts) {
+      const updated = await completeOnboardingSetup({
+        preferred_language: 'en',
+        emergency_contact_1: cfg.contacts[0],
+        emergency_contact_2: cfg.contacts[1],
+      });
+      setUser(updated);
+      writeCachedUser(updated);
+      return { ...session, setup_completed: true, user: updated };
+    }
+
+    setUser(session.user);
+    writeCachedUser(session.user);
+    return session;
+  }, []);
+
   const logout = useCallback(() => {
     clearAuthTokens();
     setUser(null);
@@ -144,6 +187,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         signup,
         completeSetup,
+        testerLogin,
         refreshProfile,
         logout,
       }}
