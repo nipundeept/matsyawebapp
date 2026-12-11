@@ -55,3 +55,21 @@ audio_cache/
 .DS_Store
 Thumbs.db
 
+
+# Node / frontend (never commit installed deps or generated build info)
+node_modules/
+*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
+
+# Android / Capacitor build output (the android/ source project IS committed)
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/captures/
+*.apk
+*.aab
+*.keystore
+*.jks
+google-services.json
