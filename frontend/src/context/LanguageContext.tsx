@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { getStorageItem, setStorageItem } from '../utils/storage';
 import {
   type AppLanguage,
   type BackendStrictLanguage,
@@ -26,16 +27,15 @@ const STORAGE_LANG_KEY = 'matsya_lang';
 const STORAGE_BILINGUAL_KEY = 'matsya_bilingual';
 
 function readInitialLang(): AppLanguage {
-  const saved = typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_LANG_KEY) : null;
+  const saved = getStorageItem(STORAGE_LANG_KEY);
   if (saved && SUPPORTED_LANGUAGES.some((item) => item.code === saved)) {
     return saved as AppLanguage;
   }
-  return 'en';
+  return 'kn';
 }
 
 function readInitialBilingual(): boolean {
-  const saved =
-    typeof window !== 'undefined' ? window.localStorage.getItem(STORAGE_BILINGUAL_KEY) : null;
+  const saved = getStorageItem(STORAGE_BILINGUAL_KEY);
   return saved === 'true';
 }
 
@@ -45,19 +45,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    try {
-      window.localStorage.setItem(STORAGE_LANG_KEY, lang);
-    } catch {
-      // Ignore private browsing storage errors
-    }
+    setStorageItem(STORAGE_LANG_KEY, lang);
   }, [lang]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_BILINGUAL_KEY, String(bilingual));
-    } catch {
-      // Ignore private browsing storage errors
-    }
+    setStorageItem(STORAGE_BILINGUAL_KEY, String(bilingual));
   }, [bilingual]);
 
   const setLang = useCallback((next: AppLanguage) => {

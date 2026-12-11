@@ -15,6 +15,12 @@ import { ShoreDashboardPage } from './pages/ShoreDashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
 import { OnboardingPage } from './pages/OnboardingPage';
+import { NativeShellLifecycle } from './utils/nativeShell';
+
+const AuthAwareShell: React.FC = () => {
+  const { isAuthenticated } = useAuth();
+  return <NativeShellLifecycle isAuthenticated={isAuthenticated} />;
+};
 
 const RequireSetup: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { loading, isAuthenticated, setupCompleted } = useAuth();
@@ -59,6 +65,7 @@ export const App: React.FC = () => {
       <AuthProvider>
         <DemoProvider>
           <BrowserRouter>
+            <AuthAwareShell />
             <Routes>
               <Route
                 path="/login"
