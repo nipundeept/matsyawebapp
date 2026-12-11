@@ -1,0 +1,190 @@
+"""End-to-end tests for Auth/Onboarding, Dual-Contact SOS, Mysuru PostGIS Distance, INCOIS Citations & Fish Aggregation."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+import pytest
+from geoalchemy2 import WKTElement
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.advisory.models import LandingSite
+from app.safety.schemas import SosTriggerIn
+from app.safety.service import SosService
+from app.users.models import User
+from app.voice_rag.service import VoiceRagAssistantService
+
+
+@pytest.mark.asyncio
+async def test_auth_signup_login_forgot_password_and_setup(
+    async_client: AsyncClient,
+) -> None:
+    signup_resp = await async_client.post(
+        "/api/auth/signup",
+        json={
+            "phone_number": "9876543210",
+            "password": "secret-password",
+            "full_name": "Ramesh Mogaveera",
+            "role": "fisherman",
+        },
+    )
+    assert signup_resp.status_code == 201
+    signup_data = signup_resp.json()
+    assert signup_data["setup_completed"] is False
+    assert signup_data["role"] == "fisherman"
+    assert signup_data["user"]["phone_number"] == "+919876543210"
+    token = signup_data["access_token"]
+
+    login_resp = await async_client.post(
+        "/api/auth/login",
+        json={"phone_number": "+919876543210", "password": "secret-password"},
+    )
+    assert login_resp.status_code == 200
+    assert login_resp.json()["setup_completed"] is False
+
+    setup_resp = await async_client.post(
+        "/api/auth/complete-setup",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "preferred_language": "kn",
+            "emergency_contact_1": {"name": "Sita", "phone": "9845011122"},
+            "emergency_contact_2": {"name": "Mahesh", "phone": "+919845033344"},
+        },
+    )
+    assert setup_resp.status_code == 200
+    profile = setup_resp.json()
+    assert profile["setup_completed"] is True
+    assert profile["preferred_language"] == "kn"
+    assert profile["emergency_contact_1_phone"] == "+919845011122"
+    assert profile["emergency_contact_2_phone"] == "+919845033344"
+
+    forgot_resp = await async_client.post(
+        "/api/auth/forgot-password",
+        json={"phone_number": "9876543210"},
+    )
+    assert forgot_resp.status_code == 200
+    assert forgot_resp.json()["reset_token_sent"] is True
+
+
+@pytest.mark.asyncio
+async def test_sos_dispatches_to_both_onboarding_emergency_contacts_with_exact_format(
+    db_session: AsyncSession,
+) -> None:
+    site = LandingSite(
+        code="MALPE_TEST",
+        name_en="Malpe Fishing Harbor",
+        name_kn="ಮಲ್ಪೆ ಬಂದರು",
+        name_hi="मल्पे बंदरगाह",
+        district="Udupi",
+        location=WKTElement("POINT(74.6812 13.3489)", srid=4326),
+        is_active=True,
+    )
+    db_session.add(site)
+    await db_session.flush()
+
+    user = User(
+        phone_number="+919811122233",
+        display_name="Suresh Bhandari",
+        fisher_id_code="KA-02-MF-108",
+        role="fisherman",
+        language="kn",
+        emergency_contact_1_name="Asha",
+        emergency_contact_1_phone="+919900112233",
+        emergency_contact_2_name="Vikram",
+        emergency_contact_2_phone="+919900445566",
+        setup_completed=True,
+    )
+    db_session.add(user)
+    await db_session.commit()
+
+    mock_twilio = AsyncMock()
+    mock_twilio.send_alert = AsyncMock(return_value={"sms_sid": "SM1", "wa_sid": "WA1"})
+
+    out = await SosService().trigger_sos(
+        db_session,
+        user,
+        SosTriggerIn(lat=13.52, lon=74.35),
+        twilio_service=mock_twilio,
+    )
+
+    assert out.notified_contacts_count == 2
+    assert mock_twilio.send_alert.await_count == 2
+    sent_phones = [c.args[0] for c in mock_twilio.send_alert.await_args_list]
+    assert sent_phones == ["+919900112233", "+919900445566"]
+    expected_msg = (
+        "🚨 EMERGENCY SOS from Suresh Bhandari (Vessel: KA-02-MF-108)! "
+        "Distress triggered at Lat 13.52000, Lon 74.35000. "
+        "Nearest harbor: Malpe Fishing Harbor. "
+        "Live Tracking: https://maps.google.com/?q=13.52000,74.35000"
+    )
+    assert mock_twilio.send_alert.await_args_list[0].args[1] == expected_msg
+    assert mock_twilio.send_alert.await_args_list[0].kwargs["channel"] == "both"
+
+
+@pytest.mark.asyncio
+async def test_coastal_distance_mysuru_inland_and_malpe_scenarios(
+    async_client: AsyncClient,
+) -> None:
+    mysuru = await async_client.get(
+        "/api/v1/safety/coastal-distance", params={"lat": 12.2958, "lon": 76.6394}
+    )
+    assert mysuru.status_code == 200
+    m_data = mysuru.json()
+    assert m_data["is_inland"] is True
+    assert m_data["zone_status"] == "INLAND"
+    assert m_data["distance_to_coast_km"] >= 150.0
+    assert m_data["nearest_border_km"] >= 150.0
+
+    malpe = await async_client.get(
+        "/api/v1/safety/coastal-distance", params={"lat": 13.3489, "lon": 74.6812}
+    )
+    assert malpe.status_code == 200
+    assert malpe.json()["is_inland"] is False
+    assert malpe.json()["zone_status"] == "SAFE"
+
+    hazard = await async_client.get(
+        "/api/v1/safety/coastal-distance", params={"lat": 13.52, "lon": 74.35}
+    )
+    assert hazard.status_code == 200
+    h_data = hazard.json()
+    assert h_data["zone_status"] == "DANGER"
+    assert h_data["swell_height_m"] >= 3.5
+
+
+@pytest.mark.asyncio
+async def test_fish_aggregation_search_species_and_mysuru_inland_fallback(
+    async_client: AsyncClient,
+) -> None:
+    resp = await async_client.post(
+        "/api/fish/aggregation",
+        json={"lat": 12.2958, "lon": 76.6394, "species": "Sardine"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["is_inland"] is True
+    assert "Inland Search (Mysuru)" in data["inland_notice"]
+    assert "Mangaluru/Malpe" in data["inland_notice"]
+    assert len(data["zones"]) >= 1
+    first = data["zones"][0]
+    assert len(first["coordinates"]) == 2
+    assert first["depth_meters"] > 0
+    assert 0.0 <= first["catch_probability"] <= 1.0
+
+
+def test_weather_citation_removes_missing_data_placeholder() -> None:
+    svc = VoiceRagAssistantService()
+    reply = svc._synthesize_offline_answer(
+        lang="en",
+        intent="STATUS_CHECK",
+        meta={
+            "site_name": "Malpe Fishing Harbor",
+            "risk_level": "NO_DATA",
+            "wave_m": 2.6,
+            "wind_kt": 21.0,
+            "nearest_harbours": [{"name": "Malpe Fishing Harbor", "distance_km": 3.0}],
+        },
+    )
+    assert "Alert ID: INC-2026-042" in reply
+    assert "IMD Cyclone Advisory" in reply
+    assert "not available" not in reply.lower()
