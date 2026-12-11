@@ -4,14 +4,15 @@ This guide covers building, running, and packaging the **Matsya Coastal Safety**
 
 ---
 
-## 1. Local Environment Audit & Prerequisites
+## 1. Local Environment & Installed Tools
 
-During setup on this Windows workstation, the following Android build tools were **not** installed yet:
-- **JDK 21 (or 17)** (`java` not found, `JAVA_HOME` unset)
-- **Android Studio** (not installed)
-- **Android SDK / `ANDROID_HOME` / `adb` / `gradle`** (not installed)
+The Android build toolchain uses:
+- **JDK 21 (Eclipse Temurin)** (`JAVA_HOME` configured; avoid Java 25/27+, which Android Gradle Plugin rejects)
+- **Android Studio** (`%LOCALAPPDATA%\Programs\Android Studio\bin\studio64.exe`, wired via `CAPACITOR_ANDROID_STUDIO_PATH`)
+- **Android SDK** (`ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk` with `cmdline-tools`, `platform-tools`, `platforms;android-37.0`, `build-tools;37.0.0`, `build-tools;36.0.0`, and `emulator`)
+- **AGP 9 Plugin Compatibility:** `frontend/scripts/patch-capacitor-plugins.cjs` runs automatically on `npm install` (`postinstall`) to replace the removed `proguard-android.txt` in `capacitor-voice-recorder` with `proguard-android-optimize.txt`.
 
-Install the prerequisites below before compiling an APK/AAB:
+If setting up on a fresh machine, follow the steps below:
 
 ### 1.1 Install JDK 21 (recommended) or JDK 17
 > **Important:** Avoid Java 25/27+, as Android Gradle Plugin will fail with unsupported class/JVM version errors. Capacitor 9 targets Android SDK 37 and works cleanly with **JDK 21** (Eclipse Temurin).
