@@ -13,8 +13,10 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { DEMO_SCENARIOS, useDemo } from '../context/DemoContext';
+import { useDemoMode } from '../context/demoMode';
 
 export const DemoSimulationPanel: React.FC = () => {
+  const demoMode = useDemoMode();
   const {
     scenarioId,
     lat,
@@ -27,7 +29,7 @@ export const DemoSimulationPanel: React.FC = () => {
     setCustomCoords,
     syncLiveGps,
   } = useDemo();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
 
   const status = coastalInfo?.zone_status ?? 'SAFE';
 
@@ -57,6 +59,29 @@ export const DemoSimulationPanel: React.FC = () => {
             };
 
   const StatusIcon = statusPill.icon;
+
+  // Demo-only tooling: real users never see it (see context/demoMode.ts to turn it on).
+  if (!demoMode) return null;
+
+  // Collapsed: a small chip so it no longer covers page content on phones.
+  if (!expanded) {
+    return (
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        aria-label="Open Demo Simulation Panel"
+        className={`fixed top-[76px] right-2 z-[450] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold shadow-lg border border-white/60 ${statusPill.bg}`}
+      >
+        <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+        <StatusIcon className="w-3.5 h-3.5" aria-hidden="true" />
+        <span className="tabular-nums">
+          {coastalInfo
+            ? `${coastalInfo.swell_height_m.toFixed(1)}m · ${coastalInfo.wind_knots.toFixed(0)}kt`
+            : 'DEMO'}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <aside
