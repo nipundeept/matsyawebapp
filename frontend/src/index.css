@@ -13,7 +13,18 @@
       sans-serif;
     background-color: #f8fafc;
     color: #0f172a;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    -webkit-tap-highlight-color: transparent;
   }
+}
+
+.safe-area-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.safe-area-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
 .material-symbols-outlined {
@@ -28,4 +39,5 @@
 .leaflet-container {
   z-index: 1;
   font-family: inherit;
+  touch-action: pan-x pan-y;
 }

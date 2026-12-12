@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { VOICE_GUIDE_COPY } from '../context/voicePrompts';
+import { startPlatformVoiceRecording, type ActiveRecordingHandle } from '../utils/voiceRecorder';
 import {
   askAssistantText,
   askAssistantVoice,
@@ -35,24 +36,6 @@ interface ChatTurn {
   response: ChatAnswerOut;
 }
 
-function pickSupportedRecorderOptions(): { mimeType: string; extension: string } {
-  if (typeof MediaRecorder === 'undefined') {
-    return { mimeType: 'audio/webm', extension: 'webm' };
-  }
-  const candidates = [
-    { mimeType: 'audio/webm;codecs=opus', extension: 'webm' },
-    { mimeType: 'audio/webm', extension: 'webm' },
-    { mimeType: 'audio/ogg;codecs=opus', extension: 'ogg' },
-    { mimeType: 'audio/mp4', extension: 'm4a' },
-  ];
-  for (const item of candidates) {
-    if (MediaRecorder.isTypeSupported(item.mimeType)) {
-      return item;
-    }
-  }
-  return { mimeType: '', extension: 'webm' };
-}
-
 export const VoiceAssistantPage: React.FC = () => {
   const { lang, t, speakText, stopSpeech } = useLanguage();
   const voiceUi = VOICE_GUIDE_COPY[lang] ?? VOICE_GUIDE_COPY.en;
@@ -68,10 +51,7 @@ export const VoiceAssistantPage: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastFailedQuery, setLastFailedQuery] = useState<string | null>(null);
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
-  const recordStartedAtRef = useRef<number>(0);
+  const activeRecorderRef = useRef<ActiveRecordingHandle | null>(null);
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -96,9 +76,9 @@ export const VoiceAssistantPage: React.FC = () => {
         activeAudioRef.current.pause();
         activeAudioRef.current = null;
       }
-      if (mediaStreamRef.current) {
-        mediaStreamRef.current.getTracks().forEach((tr) => tr.stop());
-        mediaStreamRef.current = null;
+      if (activeRecorderRef.current) {
+        void activeRecorderRef.current.cancel();
+        activeRecorderRef.current = null;
       }
     };
   }, [stopSpeech]);
@@ -199,79 +179,53 @@ export const VoiceAssistantPage: React.FC = () => {
   };
 
   const handleToggleMic = async () => {
-    if (recording && mediaRecorderRef.current) {
-      mediaRecorderRef.current.stop();
+    if (recording && activeRecorderRef.current) {
+      const handle = activeRecorderRef.current;
+      activeRecorderRef.current = null;
       setRecording(false);
+      try {
+        const clip = await handle.stop();
+        if (clip.durationMs < 600 || clip.blob.size < 1000) {
+          setErrorMsg(voiceUi.micTooShort);
+          return;
+        }
+        setProcessing(true);
+        const loc = await getFreshLocation();
+        const answer = await askAssistantVoice({
+          audioBlob: clip.blob,
+          filename: clip.filename,
+          langHint: lang,
+          siteId: activeSite?.id ?? null,
+          sessionId,
+          lat: loc.lat ?? null,
+          lon: loc.lon ?? null,
+          wantTtsReply: true,
+        });
+        const turnId = `voice-${Date.now()}`;
+        const spokenPrompt = answer.transcript?.trim() || '[Voice Query]';
+        setSessionId(answer.session_id);
+        setTurns((prev) => [{ id: turnId, userText: spokenPrompt, response: answer }, ...prev]);
+        await playTurnAudio(turnId, answer.answer, answer.audio_url);
+      } catch (err) {
+        setErrorMsg(extractApiError(err));
+      } finally {
+        setProcessing(false);
+      }
       return;
     }
 
     setErrorMsg(null);
     stopAnyAudio();
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setErrorMsg('Microphone recording unavailable in this browser. Type or tap a quick question below.');
-      return;
-    }
-
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaStreamRef.current = stream;
-      const { mimeType, extension } = pickSupportedRecorderOptions();
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
-
-      audioChunksRef.current = [];
-      recordStartedAtRef.current = Date.now();
-
-      recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) {
-          audioChunksRef.current.push(ev.data);
-        }
-      };
-
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        mediaStreamRef.current = null;
-        const elapsedMs = Date.now() - recordStartedAtRef.current;
-        const blob = new Blob(audioChunksRef.current, {
-          type: mimeType || recorder.mimeType || 'audio/webm',
-        });
-
-        if (elapsedMs < 600 || blob.size < 1000) {
-          setErrorMsg(voiceUi.micTooShort);
-          return;
-        }
-
-        setProcessing(true);
-        try {
-          const loc = await getFreshLocation();
-          const answer = await askAssistantVoice({
-            audioBlob: blob,
-            filename: `voice-query.${extension}`,
-            langHint: lang,
-            siteId: activeSite?.id ?? null,
-            sessionId,
-            lat: loc.lat ?? null,
-            lon: loc.lon ?? null,
-            wantTtsReply: true,
-          });
-          const turnId = `voice-${Date.now()}`;
-          const spokenPrompt = answer.transcript?.trim() || '[Voice Query]';
-          setSessionId(answer.session_id);
-          setTurns((prev) => [{ id: turnId, userText: spokenPrompt, response: answer }, ...prev]);
-          await playTurnAudio(turnId, answer.answer, answer.audio_url);
-        } catch (err) {
-          setErrorMsg(extractApiError(err));
-        } finally {
-          setProcessing(false);
-        }
-      };
-
-      mediaRecorderRef.current = recorder;
-      recorder.start();
+      const handle = await startPlatformVoiceRecording();
+      activeRecorderRef.current = handle;
       setRecording(true);
-    } catch {
-      setErrorMsg('Microphone permission denied or unavailable. Use quick prompts or type below.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Microphone permission denied or unavailable. Use quick prompts or type below.',
+      );
     }
   };
 

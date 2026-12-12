@@ -15,16 +15,20 @@ import {
   extractApiError,
   fetchHelplines,
   getAuthToken,
+  getBrowserPosition,
   triggerSos,
   type GeoPositionState,
   type HelplineOut,
   type SosEventOut,
 } from '../services/api';
+import { openExternalUrl } from '../utils/externalLinks';
+import { useOnlineStatus } from '../utils/offlineCache';
 
 // Use lucide-react valid exports (Wrench / HeartPulse / Waves / CloudLightning) cleanly
 export const EmergencySosPage: React.FC = () => {
   const { lang, t, speakText } = useLanguage();
-  const { lat: demoLat, lon: demoLon, coordSource, syncLiveGps } = useDemo();
+  const { lat: demoLat, lon: demoLon, coordSource } = useDemo();
+  const isOnline = useOnlineStatus();
   const [coords, setCoords] = useState<GeoPositionState>({
     lat: demoLat,
     lon: demoLon,
@@ -32,6 +36,7 @@ export const EmergencySosPage: React.FC = () => {
   });
   const [selectedTemplate, setSelectedTemplate] = useState<string>('');
   const [customNote, setCustomNote] = useState<string>('');
+  const [confirmingSos, setConfirmingSos] = useState(false);
   const [activeSos, setActiveSos] = useState<SosEventOut | null>(null);
   const [helplines, setHelplines] = useState<HelplineOut[]>([]);
   const [sending, setSending] = useState(false);
@@ -60,12 +65,18 @@ export const EmergencySosPage: React.FC = () => {
   }, [lang]);
 
   const handleDispatchSos = async () => {
+    setConfirmingSos(false);
     setSending(true);
     setErrorMsg(null);
     const fullNote = [selectedTemplate, customNote.trim()].filter(Boolean).join(' — ') || undefined;
 
     try {
-      const live = coordSource === 'browser' ? await syncLiveGps() : { lat: demoLat, lon: demoLon };
+      const livePos = await getBrowserPosition().catch(() => null);
+      const live =
+        livePos && livePos.source === 'browser'
+          ? livePos
+          : { lat: demoLat, lon: demoLon, source: 'fallback' as const };
+      setCoords(live);
       const sos = await triggerSos({
         lat: live.lat,
         lon: live.lon,
@@ -78,8 +89,8 @@ export const EmergencySosPage: React.FC = () => {
       setActiveSos(null);
       const detail =
         !getAuthToken() || msg.includes('401')
-          ? 'Sign in via WhatsApp (top header) to alert your emergency contacts.'
-          : msg;
+          ? 'Sign in to alert your emergency contacts, or tap Call 1554 immediately.'
+          : `${msg} — Tap Call 1554 immediately if cellular voice is available.`;
       setErrorMsg(`${t.sosFailed} ${detail}`);
       speakText(t.sosFailed);
     } finally {
@@ -165,15 +176,61 @@ export const EmergencySosPage: React.FC = () => {
           />
         </div>
 
-        <button
-          type="button"
-          onClick={handleDispatchSos}
-          disabled={sending}
-          className="mt-5 w-full max-w-md mx-auto bg-crimson-danger text-on-error font-display text-headline-md font-extrabold py-5 px-6 rounded-xl shadow-lg hover:bg-red-700 active:scale-95 transition flex items-center justify-center gap-3 min-h-[72px] disabled:opacity-70"
-        >
-          <ShieldAlert className="w-7 h-7" aria-hidden="true" />
-          <span>{sending ? t.sosSendingBtn : t.sosSendBtn}</span>
-        </button>
+        {!isOnline && (
+          <div
+            role="alert"
+            className="mt-3 p-3 rounded-lg bg-amber-100 border border-amber-400 text-amber-950 text-sm font-bold"
+          >
+            No mobile internet detected. If SOS fails, tap Call 1554 (Coast Guard) or use VHF Channel 16 / EPIRB.
+          </div>
+        )}
+
+        {!confirmingSos ? (
+          <button
+            type="button"
+            onClick={() => setConfirmingSos(true)}
+            disabled={sending}
+            className="mt-5 w-full max-w-md mx-auto bg-crimson-danger text-on-error font-display text-headline-md font-extrabold py-5 px-6 rounded-xl shadow-lg hover:bg-red-700 active:scale-95 transition flex items-center justify-center gap-3 min-h-[72px] disabled:opacity-70"
+          >
+            <ShieldAlert className="w-7 h-7" aria-hidden="true" />
+            <span>{sending ? t.sosSendingBtn : t.sosSendBtn}</span>
+          </button>
+        ) : (
+          <div
+            role="dialog"
+            aria-label="Confirm Emergency SOS"
+            className="mt-5 max-w-md mx-auto bg-white border-2 border-error rounded-xl p-4 shadow-xl space-y-3"
+          >
+            <p className="font-display text-title-lg font-extrabold text-error">
+              Confirm Emergency SOS?
+            </p>
+            <p className="text-body-md text-on-surface font-semibold">
+              This immediately alerts your emergency contacts with GPS ({coords.lat.toFixed(4)}° N,{' '}
+              {coords.lon.toFixed(4)}° E)
+              {selectedTemplate || customNote.trim()
+                ? ` — "${[selectedTemplate, customNote.trim()].filter(Boolean).join(' — ')}"`
+                : '.'}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={handleDispatchSos}
+                disabled={sending}
+                className="min-h-[52px] px-4 py-3 rounded-lg bg-crimson-danger text-on-error font-label font-extrabold shadow hover:bg-red-700"
+              >
+                {sending ? t.sosSendingBtn : 'YES, SEND SOS NOW'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingSos(false)}
+                disabled={sending}
+                className="min-h-[52px] px-4 py-3 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface font-label font-bold"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
         {activeSos && activeSos.status === 'ACTIVE' && (
           <div
@@ -231,13 +288,14 @@ export const EmergencySosPage: React.FC = () => {
         )}
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-          <a
-            href="tel:1554"
+          <button
+            type="button"
+            onClick={() => void openExternalUrl('tel:1554')}
             className="inline-flex items-center gap-2 min-h-[48px] px-4 py-2 rounded-lg bg-primary text-on-primary font-label font-bold"
           >
             <PhoneCall className="w-4 h-4" aria-hidden="true" />
             <span>Call 1554 (Coast Guard)</span>
-          </a>
+          </button>
           <p className="text-label-md text-on-error-container font-bold">{t.sosCoastGuard}</p>
         </div>
       </div>
@@ -279,10 +337,11 @@ export const EmergencySosPage: React.FC = () => {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {helplines.map((line) => (
-              <a
+              <button
                 key={line.id}
-                href={`tel:${line.phone_number}`}
-                className="flex items-center justify-between p-4 rounded-lg border border-outline-variant hover:border-primary bg-surface-container-low min-h-[56px]"
+                type="button"
+                onClick={() => void openExternalUrl(`tel:${line.phone_number}`)}
+                className="w-full text-left flex items-center justify-between p-4 rounded-lg border border-outline-variant hover:border-primary bg-surface-container-low min-h-[56px]"
               >
                 <div>
                   <p className="font-bold text-on-surface">{line.name}</p>
@@ -292,7 +351,7 @@ export const EmergencySosPage: React.FC = () => {
                   <PhoneCall className="w-4 h-4" aria-hidden="true" />
                   {line.phone_number}
                 </span>
-              </a>
+              </button>
             ))}
           </div>
         </div>

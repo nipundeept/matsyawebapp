@@ -1,6 +1,6 @@
 # Fisher Safety App — Frontend Specification (`frontend/README.md`)
 
-> **Status:** Placeholder specification only. The client is a **mobile-first, browser-based web app** (installable as a PWA later) whose **frontend framework is not yet decided**. Native mobile apps (Android/iOS) are explicitly out of scope.
+> **Status:** Implemented in React 18 + Vite + TypeScript + Tailwind + Leaflet (`frontend/src/`), packaged for Android (`com.matsya.coastalsafety`) via Capacitor (`frontend/android/`). See [`docs/ANDROID_SETUP.md`](../docs/ANDROID_SETUP.md) for mobile build and emulator/device instructions.
 
 ---
 

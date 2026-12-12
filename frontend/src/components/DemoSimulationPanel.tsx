@@ -27,7 +27,7 @@ export const DemoSimulationPanel: React.FC = () => {
     setCustomCoords,
     syncLiveGps,
   } = useDemo();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
 
   const status = coastalInfo?.zone_status ?? 'SAFE';
 
@@ -61,7 +61,7 @@ export const DemoSimulationPanel: React.FC = () => {
   return (
     <aside
       aria-label="Demo Simulation Panel"
-      className="fixed top-20 right-3 z-[450] w-[320px] max-w-[calc(100vw-1.5rem)] rounded-xl border-2 border-slate-300 bg-white/95 backdrop-blur shadow-2xl text-slate-900 overflow-hidden"
+      className="fixed top-20 right-3 z-30 w-[320px] max-w-[calc(100vw-1.5rem)] rounded-xl border-2 border-slate-300 bg-white/95 backdrop-blur shadow-2xl text-slate-900 overflow-hidden"
     >
       {/* Header Bar */}
       <div className="flex items-center justify-between gap-2 bg-slate-900 text-white px-3 py-2.5">
