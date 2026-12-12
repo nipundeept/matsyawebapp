@@ -11,6 +11,7 @@ import {
   synthesizeAssistantSpeech,
   type LandingSiteOut,
 } from '../services/api';
+import { LiveSosBeacons, useActiveSos } from '../components/LiveSosBeacons';
 import { createBoatDivIcon, createHarbourDivIcon } from '../components/CoastalIcons';
 
 interface TrackedVessel {
@@ -74,6 +75,8 @@ export const ShoreDashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sectorRiskSummary, setSectorRiskSummary] = useState<string>('Karwar Sector');
+
+  const liveSos = useActiveSos();
 
   const refreshTelemetry = useCallback(async () => {
     setLoading(true);
@@ -210,10 +213,12 @@ export const ShoreDashboardPage: React.FC = () => {
             {t.kpiSosLabel}
           </p>
           <p className="font-display text-display-lg font-extrabold text-on-error-container tabular-nums mt-1">
-            {sosCount}
+            {sosCount + liveSos.length}
           </p>
         </div>
       </div>
+
+      <LiveSosBeacons items={liveSos} onFocus={setFocusCoords} />
 
       {/* Multi-Vessel Spatial Radar Map */}
       <div className="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden shadow-sm">
@@ -238,6 +243,20 @@ export const ShoreDashboardPage: React.FC = () => {
                 </Popup>
               </Marker>
             ))}
+            {liveSos.map((sos) =>
+              sos.lat != null && sos.lon != null ? (
+                <Marker
+                  key={sos.id}
+                  position={[sos.lat, sos.lon]}
+                  icon={createBoatDivIcon('#DC2626', `SOS ${sos.vessel_id ?? sos.display_name ?? ''}`)}
+                >
+                  <Popup>
+                    <strong>{sos.display_name ?? 'SOS'}</strong> ·{' '}
+                    {new Date(sos.triggered_at).toLocaleTimeString()}
+                  </Popup>
+                </Marker>
+              ) : null,
+            )}
             {vessels.map((vessel) => {
               const color =
                 vessel.status === 'SOS'

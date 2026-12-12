@@ -6,15 +6,21 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
+from app.core.config import get_settings
 from app.core.dependencies import (
     DbSession,
+    bearer_scheme,
     get_current_user,
     get_optional_user,
 )
 from app.core.protocols import MessagingProvider
 from app.safety.routing import SafeRoutingService
 from app.safety.schemas import (
+    ActiveSosOut,
     CoastalDistanceOut,
     GeofenceCheckOut,
     HelplineOut,
@@ -44,6 +50,9 @@ safety_alias_router = APIRouter(prefix="/api", tags=["safety"])
 CurrentUser = Annotated[User, Depends(get_current_user)]
 OptionalUser = Annotated[User | None, Depends(get_optional_user)]
 
+# Reserved number that owns anonymous demo incidents; it is never messaged.
+DEMO_GUEST_PHONE = "+910000000000"
+
 routing_service = SafeRoutingService()
 geofence_service = GeofenceService()
 helpline_service = HelplineService()
@@ -51,12 +60,37 @@ trip_service = TripService()
 sos_service = SosService()
 
 
+async def get_sos_user(
+    db: DbSession,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> User:
+    """The signed-in user, or the shared demo guest when no token is sent outside production.
+
+    A bad or expired token is rejected rather than treated as a guest, because a guest SOS
+    would not reach that fisher's own contacts.
+    """
+    if credentials is not None or get_settings().APP_ENV == "production":
+        return await get_current_user(credentials, db)
+    guest = await db.scalar(select(User).where(User.phone_number == DEMO_GUEST_PHONE))
+    if guest is None:
+        guest = User(phone_number=DEMO_GUEST_PHONE, display_name="Demo Guest", language="en")
+        db.add(guest)
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            guest = await db.scalar(select(User).where(User.phone_number == DEMO_GUEST_PHONE))
+    return guest
+
+
+SosUser = Annotated[User, Depends(get_sos_user)]
+
+
 def _optional_messaging(request: Request) -> MessagingProvider | None:
     return getattr(request.app.state, "messaging", None)
 
 
 @router.post("/sos", response_model=SosEventOut, status_code=201)
-@safety_alias_router.post("/sos", response_model=SosEventOut, status_code=201)
 async def trigger_sos(
     body: SosTriggerIn,
     user: CurrentUser,
@@ -67,6 +101,35 @@ async def trigger_sos(
     return await sos_service.trigger_sos(
         db, user, body, messaging=_optional_messaging(request)
     )
+
+
+@safety_alias_router.post("/sos", response_model=SosEventOut, status_code=200)
+async def trigger_sos_web(
+    body: SosTriggerIn,
+    user: SosUser,
+    db: DbSession,
+    request: Request,
+) -> SosEventOut:
+    """SOS for the web app and bot simulator. Outside production, anonymous demo use is allowed."""
+    if user.phone_number == DEMO_GUEST_PHONE and not get_settings().SOS_GUEST_CONTACTS_ENABLED:
+        # Anonymous callers must not be able to choose who receives a paid message.
+        body = body.model_copy(update={"contacts": None})
+    return await sos_service.trigger_sos(
+        db, user, body, messaging=_optional_messaging(request)
+    )
+
+
+@safety_alias_router.post("/sos/{sos_id}/resolve", response_model=SosEventOut)
+async def resolve_sos(sos_id: UUID, user: SosUser, db: DbSession) -> SosEventOut:
+    """Mark an active SOS resolved and send an all-clear."""
+    return await sos_service.resolve_sos(db, user, sos_id)
+
+
+@safety_alias_router.get("/sos/active", response_model=list[ActiveSosOut])
+async def list_active_sos(user: CurrentUser, db: DbSession) -> list[ActiveSosOut]:
+    """Open SOS beacons for the shore monitor."""
+    del user
+    return await sos_service.list_active_sos(db)
 
 
 @router.get("/coastal-distance", response_model=CoastalDistanceOut)

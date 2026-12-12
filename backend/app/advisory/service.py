@@ -196,7 +196,8 @@ class AdvisoryService:
         rows = list(
             await db.scalars(
                 select(StatusCache)
-                .where(StatusCache.site_id == site_id)
+                # Finished slots stay in the table; returning them would crowd out current ones.
+                .where(StatusCache.site_id == site_id, StatusCache.slot_end >= now)
                 .order_by(StatusCache.slot_start.asc())
                 .limit(24)
             )

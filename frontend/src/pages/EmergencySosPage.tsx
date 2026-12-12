@@ -8,6 +8,7 @@ import {
   Waves,
   Wrench,
 } from 'lucide-react';
+import { SosConfirmation } from '../components/SosConfirmation';
 import { useDemo } from '../context/DemoContext';
 import { useLanguage } from '../context/LanguageContext';
 import {
@@ -24,7 +25,7 @@ import {
 // Use lucide-react valid exports (Wrench / HeartPulse / Waves / CloudLightning) cleanly
 export const EmergencySosPage: React.FC = () => {
   const { lang, t, speakText } = useLanguage();
-  const { lat: demoLat, lon: demoLon, coordSource, syncLiveGps } = useDemo();
+  const { lat: demoLat, lon: demoLon, coordSource, isSimulating, getSosPosition } = useDemo();
   const [coords, setCoords] = useState<GeoPositionState>({
     lat: demoLat,
     lon: demoLon,
@@ -65,7 +66,7 @@ export const EmergencySosPage: React.FC = () => {
     const fullNote = [selectedTemplate, customNote.trim()].filter(Boolean).join(' — ') || undefined;
 
     try {
-      const live = coordSource === 'browser' ? await syncLiveGps() : { lat: demoLat, lon: demoLon };
+      const live = await getSosPosition();
       const sos = await triggerSos({
         lat: live.lat,
         lon: live.lon,
@@ -151,8 +152,9 @@ export const EmergencySosPage: React.FC = () => {
         </p>
 
         <p className="mt-2 inline-block px-3 py-1 rounded-full bg-white text-on-error-container text-label-md font-bold tabular-nums">
-          {t.gpsLabel}: {coords.lat.toFixed(4)}° N, {coords.lon.toFixed(4)}° E (
-          {coords.source === 'browser' ? 'Live GPS' : 'Active Vessel Location'})
+          {isSimulating
+            ? `SIMULATED position: ${coords.lat.toFixed(4)}° N, ${coords.lon.toFixed(4)}° E`
+            : `${t.gpsLabel}: read from this device when you send`}
         </p>
 
         <div className="mt-4 max-w-xl mx-auto">
@@ -176,39 +178,7 @@ export const EmergencySosPage: React.FC = () => {
         </button>
 
         {activeSos && activeSos.status === 'ACTIVE' && (
-          <div
-            role="alert"
-            className={`mt-4 p-4 rounded-xl border-2 font-bold space-y-2 ${
-              activeSos.notified_contacts_count > 0
-                ? 'bg-safe-container border-safe text-on-safe-container'
-                : 'bg-white border-error text-error'
-            }`}
-          >
-            <p>
-              {activeSos.notified_contacts_count > 0
-                ? `${t.sosSentOk} (${activeSos.notified_contacts_count})`
-                : t.sosNoneReached}
-            </p>
-            {activeSos.nearest_harbour && (
-              <p className="text-body-md font-bold">
-                Nearest Harbor: {activeSos.nearest_harbour}
-              </p>
-            )}
-            {activeSos.alert_message && (
-              <p className="text-xs font-mono bg-white/80 p-2.5 rounded-lg border border-black/10 text-left break-words">
-                {activeSos.alert_message}
-              </p>
-            )}
-            {activeSos.lat == null && <p className="text-body-md">{t.sosNoLocationSent}</p>}
-            <p className="text-body-md font-medium">{activeSos.disclaimer}</p>
-            <button
-              type="button"
-              onClick={handleCancelSos}
-              className="mt-1 min-h-[44px] px-4 py-2 rounded-md bg-white text-primary font-label font-bold border border-outline-variant"
-            >
-              {t.sosCancelBtn}
-            </button>
-          </div>
+          <SosConfirmation sos={activeSos} onCancel={handleCancelSos} />
         )}
 
         {activeSos && activeSos.status === 'CANCELLED' && (

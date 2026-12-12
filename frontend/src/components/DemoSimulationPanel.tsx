@@ -13,10 +13,10 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { DEMO_SCENARIOS, useDemo } from '../context/DemoContext';
-import { useDemoMode } from '../context/demoMode';
+import { useDemoPanelVisible } from '../context/demoMode';
 
 export const DemoSimulationPanel: React.FC = () => {
-  const demoMode = useDemoMode();
+  const panelVisible = useDemoPanelVisible();
   const {
     scenarioId,
     lat,
@@ -60,8 +60,8 @@ export const DemoSimulationPanel: React.FC = () => {
 
   const StatusIcon = statusPill.icon;
 
-  // Demo-only tooling: real users never see it (see context/demoMode.ts to turn it on).
-  if (!demoMode) return null;
+  // Hidden only if someone opted out with `?demo=0` (see context/demoMode.ts).
+  if (!panelVisible) return null;
 
   // Collapsed: a small chip so it no longer covers page content on phones.
   if (!expanded) {
@@ -70,15 +70,11 @@ export const DemoSimulationPanel: React.FC = () => {
         type="button"
         onClick={() => setExpanded(true)}
         aria-label="Open Demo Simulation Panel"
-        className={`fixed top-[76px] right-2 z-[450] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold shadow-lg border border-white/60 ${statusPill.bg}`}
+        className={`fixed top-[76px] md:top-[134px] right-2 z-[450] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold shadow-lg border border-white/60 ${statusPill.bg}`}
       >
         <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
         <StatusIcon className="w-3.5 h-3.5" aria-hidden="true" />
-        <span className="tabular-nums">
-          {coastalInfo
-            ? `${coastalInfo.swell_height_m.toFixed(1)}m · ${coastalInfo.wind_knots.toFixed(0)}kt`
-            : 'DEMO'}
-        </span>
+        <span>Demo Sim</span>
       </button>
     );
   }
@@ -86,7 +82,7 @@ export const DemoSimulationPanel: React.FC = () => {
   return (
     <aside
       aria-label="Demo Simulation Panel"
-      className="fixed top-20 right-3 z-[450] w-[320px] max-w-[calc(100vw-1.5rem)] rounded-xl border-2 border-slate-300 bg-white/95 backdrop-blur shadow-2xl text-slate-900 overflow-hidden"
+      className="fixed top-20 md:top-[134px] right-3 z-[450] w-[320px] max-w-[calc(100vw-1.5rem)] rounded-xl border-2 border-slate-300 bg-white/95 backdrop-blur shadow-2xl text-slate-900 overflow-hidden max-h-[calc(100dvh-10rem)] overflow-y-auto"
     >
       {/* Header Bar */}
       <div className="flex items-center justify-between gap-2 bg-slate-900 text-white px-3 py-2.5">
@@ -249,6 +245,19 @@ export const DemoSimulationPanel: React.FC = () => {
               </label>
             </div>
           </div>
+
+          {coastalInfo && (
+            <p className="rounded-lg border border-slate-200 p-2 font-bold text-slate-700">
+              Simulated conditions:{' '}
+              {status === 'DANGER'
+                ? `active cyclone warning · maritime boundary ${coastalInfo.nearest_border_km.toFixed(1)} km`
+                : status === 'CAUTION'
+                  ? 'maritime boundary near'
+                  : status === 'INLAND'
+                    ? 'on land, no sea hazard at this position'
+                    : 'weather clear'}
+            </p>
+          )}
 
           {/* PostGIS Distance Metrics */}
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1">

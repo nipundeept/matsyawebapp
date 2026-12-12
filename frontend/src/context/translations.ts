@@ -1,4 +1,5 @@
-export type AppLanguage = 'en' | 'hi' | 'kn' | 'ml' | 'ta';
+import { KONKANI_FISH_LABELS, TULU_FISH_LABELS } from './fishingStrings';
+export type AppLanguage = 'en' | 'hi' | 'kn' | 'ml' | 'ta' | 'kok' | 'tulu';
 export type BackendStrictLanguage = 'kn' | 'en' | 'hi';
 
 export interface LanguageMeta {
@@ -15,6 +16,8 @@ export const SUPPORTED_LANGUAGES: LanguageMeta[] = [
   { code: 'kn', shortLabel: 'ಕನ್ನಡ (Kannada)', nativeName: 'ಕನ್ನಡ', speechTag: 'kn-IN', backendLang: 'kn' },
   { code: 'ml', shortLabel: 'മലയാളം (Malayalam)', nativeName: 'മലയാളം', speechTag: 'ml-IN', backendLang: 'en' },
   { code: 'ta', shortLabel: 'தமிழ் (Tamil)', nativeName: 'தமிழ்', speechTag: 'ta-IN', backendLang: 'en' },
+  { code: 'kok', shortLabel: 'कोंकणी (Konkani)', nativeName: 'कोंकणी', speechTag: 'hi-IN', backendLang: 'hi' },
+  { code: 'tulu', shortLabel: 'ತುಳು (Tulu)', nativeName: 'ತುಳು', speechTag: 'kn-IN', backendLang: 'kn' },
 ];
 
 export interface TranslationBundle {
@@ -240,7 +243,7 @@ export interface TranslationBundle {
   fishHintDisclaimer: string;
 }
 
-export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
+const BASE_TRANSLATIONS: Record<Exclude<AppLanguage, 'kok' | 'tulu'>, TranslationBundle> = {
   en: {
     brandTitle: 'MATSYA',
     brandSubtitle: 'Sea Safety',
@@ -1296,4 +1299,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     fishEtaLabel: 'நேரம் (8 நாட்)',
     fishHintDisclaimer: 'செயற்கைக்கோள் தகவல் மட்டுமே — INCOIS / கடலோர காவல்படை (1554) எச்சரிக்கையைப் பின்பற்றவும்.',
   },
+};
+
+export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
+  ...BASE_TRANSLATIONS,
+  kok: { ...BASE_TRANSLATIONS.hi, ...KONKANI_FISH_LABELS },
+  tulu: { ...BASE_TRANSLATIONS.kn, ...TULU_FISH_LABELS },
 };

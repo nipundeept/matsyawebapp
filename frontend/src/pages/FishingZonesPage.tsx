@@ -11,6 +11,7 @@ import {
 import { Crosshair, Fish, MapPin, RefreshCw, Search, ShieldAlert } from 'lucide-react';
 import { useDemo } from '../context/DemoContext';
 import { useLanguage } from '../context/LanguageContext';
+import { fishUi, translateFishData } from '../context/fishingStrings';
 import { DemoSimulationPanel } from '../components/DemoSimulationPanel';
 import {
   extractApiError,
@@ -36,15 +37,17 @@ const ZONE_COLOR: Record<FishZoneOut['safety_clearance'], string> = {
 const MapFocus: React.FC<{ center: [number, number] }> = ({ center }) => {
   const map = useMap();
   useEffect(() => {
-    map.setView(center);
-  }, [map, center]);
+    map.flyTo(center, map.getZoom(), { duration: 1.2 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, center[0], center[1]]);
   return null;
 };
 
 const SPECIES_CHIPS = ['Mackerel', 'Sardine', 'Pomfret', 'Tuna', 'Kingfish'] as const;
 
 export const FishingZonesPage: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const tr = (value: string) => translateFishData(value, lang);
   const { lat: demoLat, lon: demoLon, syncLiveGps } = useDemo();
   const [coords, setCoords] = useState<GeoPositionState>({
     lat: demoLat,
@@ -131,6 +134,8 @@ export const FishingZonesPage: React.FC = () => {
 
   useEffect(() => {
     setCoords({ lat: demoLat, lon: demoLon, source: 'fallback' });
+    setSelectedZone(null);
+    setActiveRoute(null);
     loadZones(demoLat, demoLon, speciesQuery, typeFilter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demoLat, demoLon, typeFilter]);
@@ -216,7 +221,7 @@ export const FishingZonesPage: React.FC = () => {
                   : 'bg-surface-container-lowest text-on-surface border border-outline-variant hover:bg-surface-container'
               }`}
             >
-              {kind === 'ALL' ? t.fishFilterAll : kind}
+              {kind === 'ALL' ? t.fishFilterAll : lang === 'en' ? kind : tr(kind)}
             </button>
           ))}
         </div>
@@ -226,7 +231,7 @@ export const FishingZonesPage: React.FC = () => {
             type="search"
             value={speciesQuery}
             onChange={(e) => setSpeciesQuery(e.target.value)}
-            placeholder="Search Mackerel, Sardine, Pomfret, Tuna, Kingfish..."
+            placeholder={fishUi('searchPlaceholder', lang)}
             aria-label="Filter by species or zone"
             className="w-full px-3 py-2 rounded-md bg-white border border-outline-variant text-body-md focus:outline-none focus:ring-2 focus:ring-primary"
           />
@@ -236,7 +241,7 @@ export const FishingZonesPage: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-primary text-on-primary text-label-md font-bold hover:bg-slate-800 shrink-0"
           >
             <Search className="w-4 h-4" aria-hidden="true" />
-            <span>Find Catch</span>
+            <span>{fishUi('findCatch', lang)}</span>
           </button>
           <button
             type="button"
@@ -252,7 +257,7 @@ export const FishingZonesPage: React.FC = () => {
       {/* Quick Species Filter Chips */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
-          Popular Catch:
+          {fishUi('popularCatch', lang)}:
         </span>
         <button
           type="button"
@@ -266,7 +271,7 @@ export const FishingZonesPage: React.FC = () => {
               : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
           }`}
         >
-          All Species
+          {fishUi('allSpecies', lang)}
         </button>
         {SPECIES_CHIPS.map((sp) => (
           <button
@@ -282,7 +287,7 @@ export const FishingZonesPage: React.FC = () => {
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
             }`}
           >
-            {sp}
+            {tr(sp)}
           </button>
         ))}
       </div>
@@ -389,19 +394,26 @@ export const FishingZonesPage: React.FC = () => {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="text-label-sm font-extrabold uppercase tracking-wider text-secondary">
-                    {zone.zone_type} · {zone.nearest_harbour}
+                    {lang === 'en' ? zone.zone_type : tr(zone.zone_type)} · {tr(zone.nearest_harbour)}
                   </span>
                   <h2 className="font-headline text-title-lg font-extrabold text-primary">
-                    {zone.name}
+                    {tr(zone.name)}
                   </h2>
                 </div>
                 <span
                   style={{ backgroundColor: color }}
                   className="text-white text-xs font-extrabold px-2.5 py-1 rounded-full shrink-0"
                 >
-                  {zone.distance_km.toFixed(1)} km · {Math.round(zone.bearing_deg)}°
+                  {zone.distance_km.toFixed(1)} {fishUi('km', lang)} · {Math.round(zone.bearing_deg)}°
                 </span>
               </div>
+              <p className="text-xs font-extrabold" style={{ color }}>
+                {zone.safety_clearance === 'SAFE_TO_FISH'
+                  ? t.fishSafeBadge
+                  : zone.safety_clearance === 'CAUTION_REQUIRED'
+                    ? t.fishCautionBadge
+                    : t.fishHoldBadge}
+              </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-1.5">
                   {zone.target_species.slice(0, 3).map((sp) => (
@@ -409,13 +421,13 @@ export const FishingZonesPage: React.FC = () => {
                       key={sp}
                       className="px-2 py-0.5 rounded bg-surface-container text-on-surface text-xs font-semibold"
                     >
-                      {sp}
+                      {tr(sp)}
                     </span>
                   ))}
                 </div>
                 <span className="text-xs font-bold text-sky-800">
-                  {zone.depth_meters ? `${Math.round(zone.depth_meters)}m depth · ` : ''}
-                  {Math.round(zone.confidence_score * 100)}% catch prob
+                  {zone.depth_meters ? `${Math.round(zone.depth_meters)}m ${fishUi('depth', lang)} · ` : ''}
+                  {Math.round(zone.confidence_score * 100)}% {fishUi('catchProb', lang)}
                 </span>
               </div>
             </button>

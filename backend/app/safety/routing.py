@@ -425,7 +425,7 @@ class SafeRoutingService:
         else:
             zone_status = "SAFE"
             swell_m = 1.1
-            wind_kt = 9.0
+            wind_kt = 12.0
             summary = (
                 f"According to INCOIS High Wave Warning (Alert ID: INC-2026-042) and IMD Cyclone Advisory: "
                 f"Swells at {nearest_harbour} are {swell_m:.1f} meters, wind speed {wind_kt:.0f} knots. "
