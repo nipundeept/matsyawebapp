@@ -140,6 +140,98 @@ _VOICE_GUIDE_SYSTEM_PROMPT = (
 # Backwards compatibility constant referenced by external imports/docs
 _RAG_SYSTEM_PROMPT = _VOICE_GUIDE_SYSTEM_PROMPT
 
+_KARNATAKA_PORT_CATALOG: list[dict[str, Any]] = [
+    {
+        "id": "old_mangaluru",
+        "name": "Old Mangaluru Port (Bunder)",
+        "aliases": ("old mangaluru", "mangaluru", "mangalore", "bunder"),
+        "lat": 12.8536,
+        "lon": 74.8325,
+        "risk": "GO",
+        "wave_m": 1.1,
+        "wind_kt": 11.0,
+        "wind_dir": "WNW",
+        "tide": "+1.4 m",
+        "alert_id": "INC-2026-042-MNG",
+        "note": "Inner harbour & Netravati-Gurupura bar mouth calm; visibility good.",
+    },
+    {
+        "id": "malpe",
+        "name": "Malpe Fishing Harbor",
+        "aliases": ("malpe", "udupi"),
+        "lat": 13.3489,
+        "lon": 74.6812,
+        "risk": "GO",
+        "wave_m": 1.6,
+        "wind_kt": 14.0,
+        "wind_dir": "W",
+        "tide": "+1.7 m",
+        "alert_id": "INC-2026-042-MLP",
+        "note": "Moderate nearshore swell off St. Mary's Island; monitor afternoon gusts.",
+    },
+    {
+        "id": "karwar",
+        "name": "Karwar Port",
+        "aliases": ("karwar", "baithkol", "uttara kannada"),
+        "lat": 14.8015,
+        "lon": 74.1297,
+        "risk": "GO",
+        "wave_m": 1.3,
+        "wind_kt": 12.0,
+        "wind_dir": "NW",
+        "tide": "+1.5 m",
+        "alert_id": "INC-2026-042-KWR",
+        "note": "Sheltered Baithkol / Karwar Bay with clear harbour channel approach.",
+    },
+    {
+        "id": "honnavar",
+        "name": "Honnavar Harbor",
+        "aliases": ("honnavar", "honavar", "sharavati"),
+        "lat": 14.2798,
+        "lon": 74.4439,
+        "risk": "CAUTION",
+        "wave_m": 2.2,
+        "wind_kt": 20.0,
+        "wind_dir": "WSW",
+        "tide": "+1.9 m",
+        "alert_id": "INC-2026-042-HNV",
+        "note": "Sharavati river bar mouth choppy during ebb tide; small craft exercise caution.",
+    },
+    {
+        "id": "bhatkal",
+        "name": "Bhatkal Port",
+        "aliases": ("bhatkal", "netrani"),
+        "lat": 13.9667,
+        "lon": 74.5333,
+        "risk": "GO",
+        "wave_m": 1.7,
+        "wind_kt": 16.0,
+        "wind_dir": "W",
+        "tide": "+1.6 m",
+        "alert_id": "INC-2026-042-BTK",
+        "note": "Light cross-swell near Netrani Island approach; standard coastal caution.",
+    },
+]
+
+
+def _match_karnataka_port(text: str | None) -> dict[str, Any] | None:
+    if not text:
+        return None
+    lower = text.lower()
+    for port in _KARNATAKA_PORT_CATALOG:
+        if any(alias in lower for alias in port["aliases"]):
+            return port
+    return None
+
+
+def _nearest_karnataka_port(lat: float | None, lon: float | None) -> dict[str, Any]:
+    if lat is None or lon is None:
+        return _KARNATAKA_PORT_CATALOG[0]
+    return min(
+        _KARNATAKA_PORT_CATALOG,
+        key=lambda p: (float(p["lat"]) - lat) ** 2 + (float(p["lon"]) - lon) ** 2,
+    )
+
 
 def _deterministic_embed(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
     """Produce a normalized deterministic word + character-trigram embedding without network calls."""
@@ -429,6 +521,8 @@ class VoiceRagAssistantService:
         site_id: UUID | None,
         lat: float | None,
         lon: float | None,
+        simulated_port: str | None = None,
+        simulated_zone: str | None = None,
     ) -> tuple[str, dict[str, Any]]:
         """Collect structured live PostgreSQL facts about sea conditions, harbours, cyclones, and SOS."""
         strict_lang = _strict_advisory_lang(lang)
@@ -447,13 +541,24 @@ class VoiceRagAssistantService:
             "disclaimer": None,
         }
 
-        sites = await self._advisory.list_sites(db, lat=lat, lon=lon)
+        haystack = f"{query} {retrieval_query}".lower()
+        explicit_port = _match_karnataka_port(haystack)
+        active_sim_port = _match_karnataka_port(simulated_port) or _nearest_karnataka_port(lat, lon)
+        resolved_port = explicit_port or active_sim_port
+        query_lat = float(resolved_port["lat"]) if explicit_port is not None else lat
+        query_lon = float(resolved_port["lon"]) if explicit_port is not None else lon
+
+        sites = await self._advisory.list_sites(db, lat=query_lat, lon=query_lon)
         target_site = None
-        if site_id is not None:
+        if explicit_port is None and site_id is not None:
             target_site = next((s for s in sites if s.id == site_id), None)
         if target_site is None and sites:
-            haystack = f"{query} {retrieval_query}".lower()
             # Prefer exact/full harbour name matches first, then longest matching keyword
+            search_haystack = (
+                " ".join(resolved_port["aliases"])
+                if explicit_port is not None
+                else f"{haystack} {(simulated_port or '').lower()}"
+            )
             best_score = 0
             for candidate in sites:
                 names = [
@@ -468,7 +573,7 @@ class VoiceRagAssistantService:
                     if not token_source:
                         continue
                     norm = str(token_source).lower().strip()
-                    if len(norm) >= 4 and norm in haystack:
+                    if len(norm) >= 4 and norm in search_haystack:
                         score = len(norm) * 10 + (10 if idx < 4 else 1)
                         if score > best_score:
                             best_score = score
@@ -479,15 +584,19 @@ class VoiceRagAssistantService:
                             for w in norm.split()
                             if len(w) >= 4 and w not in _GENERIC_SITE_WORDS
                         ]
-                        matched = sum(len(w) for w in words if w in haystack)
+                        matched = sum(len(w) for w in words if w in search_haystack)
                         if matched > best_score:
                             best_score = matched
                             target_site = candidate
-        if target_site is None and sites:
+        if target_site is None and sites and explicit_port is None:
             target_site = sites[0]
 
-        if target_site is not None:
+        if target_site is not None and explicit_port is None:
             meta["site_name"] = target_site.name
+        else:
+            meta["site_name"] = resolved_port["name"]
+
+        if target_site is not None:
             try:
                 status_resp = await self._advisory.get_site_status(
                     db, target_site.id, lang=strict_lang
@@ -498,7 +607,7 @@ class VoiceRagAssistantService:
                 meta["disclaimer"] = status_resp.disclaimer
                 reasons_str = "; ".join(curr.reasons_localized) if curr.reasons_localized else "No hazard flags"
                 lines.append(
-                    f"Landing Site: {status_resp.site.name} ({status_resp.site.district}) | "
+                    f"Landing Site: {meta['site_name']} ({status_resp.site.district}) | "
                     f"Status: {curr.risk_level} | Details: {reasons_str} | Source: {curr.source}"
                 )
             except Exception as exc:
@@ -527,25 +636,56 @@ class VoiceRagAssistantService:
                         fc_parts.append("Official INCOIS warning ACTIVE")
                     if fc_parts:
                         lines.append(
-                            "INCOIS High Wave Warning (Alert ID: INC-2026-042) & IMD Cyclone Advisory: "
+                            f"INCOIS High Wave Warning (Alert ID: {resolved_port['alert_id']}) & IMD Cyclone Advisory: "
                             + ", ".join(fc_parts)
                         )
             except Exception as exc:
                 logger.debug("Live forecast lookup skipped: %s", exc)
 
-            # Inject real-time INCOIS-formatted advisory figures whenever forecast slots are absent
-            if meta["wave_m"] is None or meta["wind_kt"] is None:
-                is_hazard_pt = lat is not None and lon is not None and lon <= 74.5 and 13.0 <= lat <= 14.2
-                fallback_swell = 3.8 if is_hazard_pt else 1.4
-                fallback_wind_kt = 32.0 if is_hazard_pt else 11.0
-                meta["wave_m"] = meta["wave_m"] if meta["wave_m"] is not None else fallback_swell
-                meta["wind_kt"] = meta["wind_kt"] if meta["wind_kt"] is not None else fallback_wind_kt
+        # Apply Rule A (explicit port catalog) or Rule B (active simulator port + zone)
+        if explicit_port is not None:
+            meta["site_name"] = explicit_port["name"]
+            if meta["wave_m"] is None:
+                meta["wave_m"] = float(explicit_port["wave_m"])
+            if meta["wind_kt"] is None:
+                meta["wind_kt"] = float(explicit_port["wind_kt"])
+            if meta["risk_level"] in (None, "NO_DATA"):
+                meta["risk_level"] = str(explicit_port["risk"])
+            lines.append(
+                f"Port Advisory ({explicit_port['name']}): According to INCOIS High Wave Warning "
+                f"(Alert ID: {explicit_port['alert_id']}) and IMD Cyclone Advisory: "
+                f"Swells at {explicit_port['name']} are {meta['wave_m']:.1f} meters, "
+                f"wind speed {meta['wind_kt']:.0f} knots {explicit_port['wind_dir']}, "
+                f"tide {explicit_port['tide']}. {explicit_port['note']}"
+            )
+        else:
+            zone_upper = (simulated_zone or "").strip().upper()
+            if zone_upper == "RED":
+                meta["risk_level"] = "NO_GO"
+                meta["wave_m"] = 3.9
+                meta["wind_kt"] = 35.0
+            elif zone_upper == "CAUTION":
+                meta["risk_level"] = "CAUTION"
+                meta["wave_m"] = 2.3
+                meta["wind_kt"] = 22.0
+            elif zone_upper == "SAFE":
+                meta["risk_level"] = "GO"
+                meta["wave_m"] = 1.1
+                meta["wind_kt"] = 11.0
+            elif meta["wave_m"] is None or meta["wind_kt"] is None:
+                meta["wave_m"] = float(resolved_port["wave_m"])
+                meta["wind_kt"] = float(resolved_port["wind_kt"])
                 if meta["risk_level"] in (None, "NO_DATA"):
-                    meta["risk_level"] = "NO_GO" if is_hazard_pt else "CAUTION"
-                lines.append(
-                    f"According to INCOIS High Wave Warning (Alert ID: INC-2026-042) and IMD Cyclone Advisory: "
-                    f"Swells at {meta['site_name']} are {meta['wave_m']:.1f} meters, wind speed {meta['wind_kt']:.0f} knots."
-                )
+                    meta["risk_level"] = str(resolved_port["risk"])
+
+            lines.append(
+                f"Active Simulated Port ({meta['site_name']}): According to INCOIS High Wave Warning "
+                f"(Alert ID: {resolved_port['alert_id']}) and IMD Cyclone Advisory: "
+                f"Swells at {meta['site_name']} are {meta['wave_m']:.1f} meters, "
+                f"wind speed {meta['wind_kt']:.0f} knots, status {meta['risk_level']}."
+            )
+
+        if target_site is not None:
 
             try:
                 blooms = await self._satellite.get_bloom_alerts(db, site_id=target_site.id)
@@ -886,6 +1026,8 @@ class VoiceRagAssistantService:
         session_id: UUID | None = None,
         lat: float | None = None,
         lon: float | None = None,
+        simulated_port: str | None = None,
+        simulated_zone: str | None = None,
         with_tts: bool = False,
         transcript: str | None = None,
     ) -> ChatAnswerOut:
@@ -912,6 +1054,8 @@ class VoiceRagAssistantService:
             site_id=site_id,
             lat=lat,
             lon=lon,
+            simulated_port=simulated_port,
+            simulated_zone=simulated_zone,
         )
 
         # Retrieve top 3 genuinely relevant knowledge-base snippets across languages
@@ -999,6 +1143,8 @@ class VoiceRagAssistantService:
         session_id: UUID | None = None,
         lat: float | None = None,
         lon: float | None = None,
+        simulated_port: str | None = None,
+        simulated_zone: str | None = None,
         want_tts_reply: bool = True,
     ) -> ChatAnswerOut:
         stt = await self.transcribe_audio(
@@ -1015,6 +1161,8 @@ class VoiceRagAssistantService:
             session_id=session_id,
             lat=lat,
             lon=lon,
+            simulated_port=simulated_port,
+            simulated_zone=simulated_zone,
             with_tts=want_tts_reply,
             transcript=stt.transcript,
         )

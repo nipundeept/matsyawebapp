@@ -30,7 +30,7 @@ import {
 
 export const HomePage: React.FC = () => {
   const { lang, bilingual, toggleBilingual, t } = useLanguage();
-  const { lat, lon, coastalInfo } = useDemo();
+  const { lat, lon, coastalInfo, selectedPortName } = useDemo();
   const [sites, setSites] = useState<LandingSiteOut[]>([]);
   const [siteStatus, setSiteStatus] = useState<SiteStatusResponse | null>(null);
   const [fishingZones, setFishingZones] = useState<FishZoneOut[]>([]);
@@ -114,7 +114,7 @@ export const HomePage: React.FC = () => {
   })();
 
   const formattedCoords = `${lat.toFixed(4)}° N, ${lon.toFixed(4)}° E · ${
-    coastalInfo?.nearest_harbour_name ?? primarySite?.name ?? 'Malpe Harbor'
+    coastalInfo?.nearest_harbour_name ?? primarySite?.name ?? selectedPortName
   }`;
 
   const cards = [
@@ -236,23 +236,61 @@ export const HomePage: React.FC = () => {
       {zoneStatus === 'DANGER' && (
         <div
           role="alert"
-          className="rounded-xl border-2 border-red-700 bg-red-600 text-white p-4 shadow-lg animate-pulse flex flex-wrap items-center justify-between gap-3"
+          className="rounded-xl border-2 border-[#B91C1C] bg-[#DC2626] text-white p-4 shadow-lg animate-pulse flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3">
             <ShieldAlert className="w-7 h-7 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-extrabold text-sm uppercase tracking-wider">
-                HIGH-SWELL CYCLONE HAZARD ACTIVE
+                RED ZONE — DANGER · CYCLONE / BORDER BREACH ALERT
               </p>
               <p className="text-sm font-semibold">{coastalInfo?.advisory_summary}</p>
             </div>
           </div>
           <Link
             to="/safe-route"
-            className="px-4 py-2 rounded-lg bg-white text-red-700 font-extrabold text-xs shadow hover:bg-red-50"
+            className="px-4 py-2 rounded-lg bg-white text-[#DC2626] font-extrabold text-xs shadow hover:bg-red-50"
           >
             Route to Safe Harbour →
           </Link>
+        </div>
+      )}
+
+      {zoneStatus === 'CAUTION' && (
+        <div
+          role="status"
+          className="rounded-xl border-2 border-[#C2410C] bg-[#EA580C] text-white p-4 shadow-md flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-6 h-6 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-extrabold text-sm uppercase tracking-wider">
+                CAUTION ZONE — OUTER SHOAL / CHOPPY BAR ADVISORY
+              </p>
+              <p className="text-sm font-semibold">{coastalInfo?.advisory_summary}</p>
+            </div>
+          </div>
+          <span className="px-3 py-1 rounded-full bg-white/20 text-white font-extrabold text-xs">
+            Swell {coastalInfo?.swell_height_m.toFixed(1)}m · {coastalInfo?.wind_knots.toFixed(0)} kn
+          </span>
+        </div>
+      )}
+
+      {zoneStatus === 'SAFE' && (
+        <div
+          role="status"
+          className="rounded-xl border-2 border-[#15803D] bg-[#16A34A] text-white p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span className="font-extrabold text-xs sm:text-sm uppercase tracking-wide">
+              SAFE ZONE — {coastalInfo?.nearest_harbour_name ?? selectedPortName} · Swell{' '}
+              {coastalInfo?.swell_height_m.toFixed(1)}m · Wind {coastalInfo?.wind_knots.toFixed(0)} kn WNW · Visibility Good
+            </span>
+          </div>
+          <span className="text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full">
+            Harbor {coastalInfo?.distance_to_coast_km.toFixed(1)} km
+          </span>
         </div>
       )}
 

@@ -175,7 +175,7 @@ class User(Base):
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
-    phone_number: Mapped[str] = mapped_column(String(16), nullable=False, index=True)  # E.164
+    phone_number: Mapped[str] = mapped_column(String(16), nullable=False)  # E.164
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(
         String(20), nullable=False, default=UserRole.FISHERMAN.value, server_default=UserRole.FISHERMAN.value

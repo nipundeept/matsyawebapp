@@ -99,7 +99,13 @@ class Settings(BaseSettings):
     DEFAULT_LANGUAGE: Literal["kn", "en", "hi"] = "kn"
     TZ: str = "Asia/Kolkata"
     # NoDecode stops pydantic-settings from forcing JSON parsing so CSV strings reach the validator.
-    CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://[::1]:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
     OSRM_BASE_URL: str | None = None
     REDIS_URL: str | None = None
 

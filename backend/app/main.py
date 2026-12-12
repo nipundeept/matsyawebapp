@@ -52,16 +52,26 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    application.state.messaging = build_messaging_provider(settings)
+    register_exception_handlers(application)
+
+    # Register CORSMiddleware AFTER exception handlers so it sits outermost in the
+    # Starlette ASGI stack and intercepts OPTIONS preflight requests before any route
+    # dependencies, validators, or custom error handlers execute.
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS,
-        allow_origin_regex=r"^(https://.*\.vercel\.app|http://(localhost|127\.0\.0\.1):(3000|4173|5173))$",
+        allow_origin_regex=(
+            r"^("
+            r"https://.*\.vercel\.app"
+            r"|https?://(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(:\d+)?"
+            r"|https?://(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?"
+            r")$"
+        ),
         allow_credentials=True,
-        allow_methods=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
         allow_headers=["*"],
     )
-    application.state.messaging = build_messaging_provider(settings)
-    register_exception_handlers(application)
 
     @application.get("/health", tags=["health"])
     async def health_check() -> dict[str, object]:

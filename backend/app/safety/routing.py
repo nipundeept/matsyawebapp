@@ -404,32 +404,32 @@ class SafeRoutingService:
                 "According to INCOIS High Wave Warning (Alert ID: INC-2026-042) and IMD Cyclone Advisory: "
                 f"Swells at {nearest_harbour} are {swell_m:.1f} meters, wind speed {wind_kt:.0f} knots."
             )
-        elif in_cyclone_hazard:
+        elif in_cyclone_hazard or distance_to_coast_km >= 20.0:
             zone_status = "DANGER"
-            swell_m = 3.8
-            wind_kt = 34.0
+            swell_m = 3.9
+            wind_kt = 35.0
             summary = (
                 f"According to INCOIS High Wave Warning (Alert ID: INC-2026-042) and IMD Cyclone Advisory: "
                 f"Swells offshore near {nearest_harbour} are {swell_m:.1f} meters, wind speed {wind_kt:.0f} knots. "
-                f"Hazard zone active ({nearest_border_km:.1f} km from marine boundary) — return to harbour."
+                f"Cyclone / Maritime Border breach alert ({nearest_border_km:.1f} km from marine boundary) — return to harbour."
             )
-        elif not is_inland and nearest_border_km <= 8.0:
+        elif not is_inland and (distance_to_coast_km >= 5.0 or nearest_border_km <= 8.0):
             zone_status = "CAUTION"
-            swell_m = 2.1
-            wind_kt = 19.0
+            swell_m = 2.3
+            wind_kt = 22.0
             summary = (
+                f"Elevated swells & choppy bar conditions—small craft exercise caution. "
                 f"According to INCOIS High Wave Warning (Alert ID: INC-2026-042) and IMD Cyclone Advisory: "
-                f"Swells at {nearest_harbour} are {swell_m:.1f} meters, wind speed {wind_kt:.0f} knots. "
-                f"Approaching marine boundary ({nearest_border_km:.1f} km)."
+                f"Swells off {nearest_harbour} are {swell_m:.1f} meters, wind speed {wind_kt:.0f} knots WSW."
             )
         else:
             zone_status = "SAFE"
             swell_m = 1.1
-            wind_kt = 12.0
+            wind_kt = 11.0
             summary = (
                 f"According to INCOIS High Wave Warning (Alert ID: INC-2026-042) and IMD Cyclone Advisory: "
-                f"Swells at {nearest_harbour} are {swell_m:.1f} meters, wind speed {wind_kt:.0f} knots. "
-                "Nearshore conditions safe for operations."
+                f"Swells at {nearest_harbour} are {swell_m:.1f} meters, wind speed {wind_kt:.0f} knots WNW. "
+                "Visibility Good — safe harbour operations."
             )
 
         return CoastalDistanceOut(

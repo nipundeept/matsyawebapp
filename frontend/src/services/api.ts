@@ -493,6 +493,8 @@ export async function askAssistantText(payload: {
   session_id?: string | null;
   lat?: number | null;
   lon?: number | null;
+  simulated_port?: string | null;
+  simulated_zone?: 'SAFE' | 'CAUTION' | 'RED' | null;
 }): Promise<ChatAnswerOut> {
   const { data } = await apiClient.post<ChatAnswerOut>(
     '/api/v1/assistant/chat',
@@ -503,6 +505,8 @@ export async function askAssistantText(payload: {
       session_id: payload.session_id ?? null,
       lat: payload.lat ?? null,
       lon: payload.lon ?? null,
+      simulated_port: payload.simulated_port ?? null,
+      simulated_zone: payload.simulated_zone ?? null,
     },
     { timeout: 60000 },
   );
@@ -517,6 +521,8 @@ export async function askAssistantVoice(payload: {
   sessionId?: string | null;
   lat?: number | null;
   lon?: number | null;
+  simulatedPort?: string | null;
+  simulatedZone?: 'SAFE' | 'CAUTION' | 'RED' | null;
   wantTtsReply?: boolean;
 }): Promise<ChatAnswerOut> {
   const formData = new FormData();
@@ -535,6 +541,8 @@ export async function askAssistantVoice(payload: {
   if (payload.sessionId) formData.append('session_id', payload.sessionId);
   if (payload.lat !== undefined && payload.lat !== null) formData.append('lat', String(payload.lat));
   if (payload.lon !== undefined && payload.lon !== null) formData.append('lon', String(payload.lon));
+  if (payload.simulatedPort) formData.append('simulated_port', payload.simulatedPort);
+  if (payload.simulatedZone) formData.append('simulated_zone', payload.simulatedZone);
   formData.append('want_tts_reply', String(payload.wantTtsReply ?? true));
 
   const { data } = await apiClient.post<ChatAnswerOut>('/api/v1/assistant/voice', formData, {
