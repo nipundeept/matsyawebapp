@@ -188,3 +188,31 @@ def test_weather_citation_removes_missing_data_placeholder() -> None:
     assert "Alert ID: INC-2026-042" in reply
     assert "IMD Cyclone Advisory" in reply
     assert "not available" not in reply.lower()
+
+
+def test_cors_preflight_options_auth_signup_allows_dev_origins() -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    client = TestClient(create_app())
+    for origin in (
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://[::1]:5173",
+        "http://localhost:5174",
+        "http://192.168.1.42:5173",
+    ):
+        resp = client.options(
+            "/api/auth/signup",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "Authorization, Content-Type",
+            },
+        )
+        assert resp.status_code == 200, f"{origin} failed: {resp.status_code} {resp.text}"
+        assert resp.headers.get("access-control-allow-origin") == origin
+        assert resp.headers.get("access-control-allow-credentials") == "true"
+        assert "POST" in resp.headers.get("access-control-allow-methods", "")
+        assert "OPTIONS" in resp.headers.get("access-control-allow-methods", "")
