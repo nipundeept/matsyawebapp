@@ -99,7 +99,9 @@ async def test_sos_dispatches_to_both_onboarding_emergency_contacts_with_exact_f
     await db_session.commit()
 
     mock_twilio = AsyncMock()
-    mock_twilio.send_alert = AsyncMock(return_value={"sms_sid": "SM1", "wa_sid": "WA1"})
+    mock_twilio.send_sms = AsyncMock(return_value="SM1")
+    mock_twilio.send_whatsapp = AsyncMock(side_effect=RuntimeError("sandbox not joined"))
+    mock_twilio.find_delivery_failure = AsyncMock(return_value=None)
 
     out = await SosService().trigger_sos(
         db_session,
@@ -108,18 +110,21 @@ async def test_sos_dispatches_to_both_onboarding_emergency_contacts_with_exact_f
         twilio_service=mock_twilio,
     )
 
+    # WhatsApp failing must not stop SMS.
     assert out.notified_contacts_count == 2
-    assert mock_twilio.send_alert.await_count == 2
-    sent_phones = [c.args[0] for c in mock_twilio.send_alert.await_args_list]
-    assert sent_phones == ["+919900112233", "+919900445566"]
+    assert [d.sms_status for d in out.contact_deliveries] == ["sent", "sent"]
+    assert [d.whatsapp_status for d in out.contact_deliveries] == ["failed", "failed"]
+    sent_phones = [c.args[0] for c in mock_twilio.send_sms.await_args_list]
+    assert sorted(sent_phones) == ["+919900112233", "+919900445566"]
     expected_msg = (
         "🚨 EMERGENCY SOS from Suresh Bhandari (Vessel: KA-02-MF-108)! "
         "Distress triggered at Lat 13.52000, Lon 74.35000. "
         "Nearest harbor: Malpe Fishing Harbor. "
         "Live Tracking: https://maps.google.com/?q=13.52000,74.35000"
     )
-    assert mock_twilio.send_alert.await_args_list[0].args[1] == expected_msg
-    assert mock_twilio.send_alert.await_args_list[0].kwargs["channel"] == "both"
+    assert mock_twilio.send_sms.await_args_list[0].args[1] == expected_msg
+    assert out.safety_points_awarded == 10
+    assert out.safety_points_total == 10
 
 
 @pytest.mark.asyncio

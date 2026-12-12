@@ -29,6 +29,8 @@ def normalize_e164(phone_number: str) -> str:
     while raw.lower().startswith("whatsapp:"):
         raw = raw[len("whatsapp:") :].strip()
     cleaned = _PHONE_STRIP_RE.sub("", raw)
+    if re.fullmatch(r"0[6-9][0-9]{9}", cleaned):  # Indian trunk prefix
+        cleaned = cleaned[1:]
     if re.fullmatch(r"[0-9]{10}", cleaned):
         cleaned = f"+91{cleaned}"
     elif not cleaned.startswith("+") and re.fullmatch(r"[1-9][0-9]{7,14}", cleaned):

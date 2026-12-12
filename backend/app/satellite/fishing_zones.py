@@ -452,7 +452,7 @@ class FishAggregationService:
             if is_mysuru:
                 inland_notice = (
                     "📍 Inland Search (Mysuru) -> Showing nearest ocean landing centers & catch forecasts "
-                    "for Coastal Karnataka (Mangaluru/Malpe - 160 km W): High density of Indian Oil Sardine "
+                    f"for Coastal Karnataka (Mangaluru/Malpe - {coastal.distance_to_coast_km:.0f} km W): High density of Indian Oil Sardine "
                     "and Mackerel reported at 15-20 fathom contours."
                 )
             else:

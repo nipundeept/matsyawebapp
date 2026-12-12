@@ -82,6 +82,8 @@ class Settings(BaseSettings):
     TWILIO_SANDBOX_NUMBER: str | None = "whatsapp:+14155238886"
     TWILIO_FROM: str | None = None  # Legacy SMS alias fallback
     DEFAULT_TEST_WHATSAPP_TO: str | None = "+918867767385"
+    # Let anonymous (demo) SOS callers name the recipients. Leave off on any public server.
+    SOS_GUEST_CONTACTS_ENABLED: bool = False
     # --- Earth Observation ---
     COPERNICUS_MARINE_USER: str | None = None
     COPERNICUS_MARINE_PASSWORD: str | None = None
