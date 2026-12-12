@@ -201,7 +201,33 @@ export interface SafeRouteOut {
   disclaimer: string;
 }
 
+export type ChannelStatus = 'sent' | 'failed' | 'dry_run' | 'invalid_number';
+
+export interface SosContactDelivery {
+  phone: string;
+  name?: string | null;
+  source: 'profile' | 'request' | 'demo_fallback';
+  sms_status: ChannelStatus;
+  whatsapp_status: ChannelStatus;
+  sms_error?: string | null;
+  whatsapp_error?: string | null;
+}
+
+export interface ActiveSosOut {
+  id: string;
+  lat?: number | null;
+  lon?: number | null;
+  triggered_at: string;
+  display_name?: string | null;
+  vessel_id?: string | null;
+  note?: string | null;
+}
+
 export interface SosEventOut {
+  contact_deliveries?: SosContactDelivery[];
+  incident_logged?: boolean;
+  safety_points_awarded?: number;
+  safety_points_total?: number;
   id: string;
   status: 'ACTIVE' | 'CANCELLED' | 'RESOLVED';
   lat?: number | null;
@@ -434,7 +460,17 @@ export async function triggerSos(payload: {
   trip_id?: string | null;
   note?: string | null;
 }): Promise<SosEventOut> {
-  const { data } = await apiClient.post<SosEventOut>('/api/v1/safety/sos', payload);
+  const { data } = await apiClient.post<SosEventOut>('/api/sos', payload);
+  return data;
+}
+
+export async function resolveSos(sosId: string): Promise<SosEventOut> {
+  const { data } = await apiClient.post<SosEventOut>(`/api/sos/${sosId}/resolve`);
+  return data;
+}
+
+export async function fetchActiveSos(): Promise<ActiveSosOut[]> {
+  const { data } = await apiClient.get<ActiveSosOut[]>('/api/sos/active');
   return data;
 }
 

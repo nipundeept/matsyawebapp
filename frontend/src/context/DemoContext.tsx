@@ -83,6 +83,10 @@ interface DemoContextValue {
   lat: number;
   lon: number;
   coordSource: 'browser' | 'simulated';
+  /** True only after someone picks a scenario or types coordinates in this session. */
+  isSimulating: boolean;
+  /** Position to put in an SOS: the chosen simulation, else real GPS, else nothing. */
+  getSosPosition: () => Promise<{ lat: number | null; lon: number | null }>;
   coastalInfo: CoastalDistanceOut | null;
   loadingCoastal: boolean;
   soundMuted: boolean;
@@ -158,6 +162,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
   const [loadingCoastal, setLoadingCoastal] = useState<boolean>(false);
   const [soundMuted, setSoundMuted] = useState<boolean>(false);
+  const [isSimulating, setIsSimulating] = useState<boolean>(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -192,6 +197,7 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLat(preset.lat);
     setLon(preset.lon);
     setCoordSource('simulated');
+    setIsSimulating(true);
   }, []);
 
   const setCustomCoords = useCallback((nextLat: number, nextLon: number) => {
@@ -199,16 +205,25 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLat(Number(nextLat.toFixed(4)));
     setLon(Number(nextLon.toFixed(4)));
     setCoordSource('simulated');
+    setIsSimulating(true);
   }, []);
 
   const syncLiveGps = useCallback(async () => {
     const pos = await getBrowserPosition();
+    setIsSimulating(false);
     setScenarioId(pos.source === 'browser' ? 'live' : 'malpe_safe');
     setLat(pos.lat);
     setLon(pos.lon);
     setCoordSource(pos.source === 'browser' ? 'browser' : 'simulated');
     return { lat: pos.lat, lon: pos.lon };
   }, []);
+
+  const getSosPosition = useCallback(async () => {
+    if (isSimulating) return { lat, lon };
+    const pos = await getBrowserPosition();
+    // Never send the built-in default position as if it were the boat's.
+    return pos.source === 'browser' ? { lat: pos.lat, lon: pos.lon } : { lat: null, lon: null };
+  }, [isSimulating, lat, lon]);
 
   const toggleMute = useCallback(() => {
     setSoundMuted((m) => !m);
@@ -221,6 +236,8 @@ export const DemoProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lat,
         lon,
         coordSource,
+        isSimulating,
+        getSosPosition,
         coastalInfo,
         loadingCoastal,
         soundMuted,
