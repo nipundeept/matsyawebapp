@@ -14,6 +14,7 @@ import app.voice_rag.speech as speech_mod
 from app.services.sarvam_service import (
     SarvamNotConfiguredError,
     SarvamService,
+    _infer_audio_format,
     from_sarvam_lang,
     to_sarvam_lang,
 )
@@ -39,6 +40,13 @@ def test_language_code_mapping() -> None:
     assert to_sarvam_lang("ta") == "ta-IN"
     assert from_sarvam_lang("ml-IN") == "ml"
     assert from_sarvam_lang("kn-IN") == "kn"
+
+
+def test_infer_audio_format_prefers_container_over_opus_codec() -> None:
+    assert _infer_audio_format("audio/webm;codecs=opus", "voice-query.webm") == ("webm", "webm")
+    assert _infer_audio_format("audio/ogg;codecs=opus", "voice-query.ogg") == ("ogg", "ogg")
+    assert _infer_audio_format("audio/wav", "audio.wav") == ("wav", "wav")
+    assert _infer_audio_format("audio/mp4", "voice-query.m4a") == ("m4a", "mp4")
 
 
 @pytest.mark.asyncio
