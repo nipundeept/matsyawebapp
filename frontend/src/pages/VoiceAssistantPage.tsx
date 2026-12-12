@@ -14,6 +14,7 @@ import {
   Volume2,
   Waves,
 } from 'lucide-react';
+import { useDemo } from '../context/DemoContext';
 import { useLanguage } from '../context/LanguageContext';
 import { VOICE_GUIDE_COPY } from '../context/voicePrompts';
 import {
@@ -21,11 +22,9 @@ import {
   askAssistantVoice,
   extractApiError,
   fetchLandingSites,
-  getBrowserPosition,
   resolveBackendAudioUrl,
   synthesizeAssistantSpeech,
   type ChatAnswerOut,
-  type GeoPositionState,
   type LandingSiteOut,
 } from '../services/api';
 
@@ -55,11 +54,11 @@ function pickSupportedRecorderOptions(): { mimeType: string; extension: string }
 
 export const VoiceAssistantPage: React.FC = () => {
   const { lang, t, speakText, stopSpeech } = useLanguage();
+  const { lat: demoLat, lon: demoLon, selectedPortName, zoneTier } = useDemo();
   const voiceUi = VOICE_GUIDE_COPY[lang] ?? VOICE_GUIDE_COPY.en;
 
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
-  const [coords, setCoords] = useState<GeoPositionState | null>(null);
   const [activeSite, setActiveSite] = useState<LandingSiteOut | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [textInput, setTextInput] = useState('');
@@ -76,11 +75,8 @@ export const VoiceAssistantPage: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    getBrowserPosition()
-      .then(async (pos) => {
-        if (cancelled) return;
-        setCoords(pos);
-        const sites = await fetchLandingSites({ lat: pos.lat, lon: pos.lon });
+    fetchLandingSites({ lat: demoLat, lon: demoLon })
+      .then((sites) => {
         if (!cancelled && sites.length > 0) {
           setActiveSite(sites[0]);
         }
@@ -101,7 +97,7 @@ export const VoiceAssistantPage: React.FC = () => {
         mediaStreamRef.current = null;
       }
     };
-  }, [stopSpeech]);
+  }, [stopSpeech, demoLat, demoLon]);
 
   const stopAnyAudio = () => {
     stopSpeech();
@@ -156,16 +152,7 @@ export const VoiceAssistantPage: React.FC = () => {
   };
 
   const getFreshLocation = async (): Promise<{ lat?: number; lon?: number }> => {
-    if (coords) {
-      return { lat: coords.lat, lon: coords.lon };
-    }
-    try {
-      const pos = await getBrowserPosition();
-      setCoords(pos);
-      return { lat: pos.lat, lon: pos.lon };
-    } catch {
-      return {};
-    }
+    return { lat: demoLat, lon: demoLon };
   };
 
   const submitTextQuery = async (queryText: string) => {
@@ -181,10 +168,12 @@ export const VoiceAssistantPage: React.FC = () => {
       const answer = await askAssistantText({
         query: trimmed,
         language: lang,
-        site_id: activeSite?.id ?? null,
+        site_id: null,
         session_id: sessionId,
         lat: loc.lat ?? null,
         lon: loc.lon ?? null,
+        simulated_port: selectedPortName,
+        simulated_zone: zoneTier,
       });
       const turnId = `turn-${Date.now()}`;
       setSessionId(answer.session_id);
@@ -249,10 +238,12 @@ export const VoiceAssistantPage: React.FC = () => {
             audioBlob: blob,
             filename: `voice-query.${extension}`,
             langHint: lang,
-            siteId: activeSite?.id ?? null,
+            siteId: null,
             sessionId,
             lat: loc.lat ?? null,
             lon: loc.lon ?? null,
+            simulatedPort: selectedPortName,
+            simulatedZone: zoneTier,
             wantTtsReply: true,
           });
           const turnId = `voice-${Date.now()}`;

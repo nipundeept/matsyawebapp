@@ -221,3 +221,65 @@ def test_cors_preflight_options_auth_signup_allows_dev_origins() -> None:
         assert resp.headers.get("access-control-allow-credentials") == "true"
         assert "POST" in resp.headers.get("access-control-allow-methods", "")
         assert "OPTIONS" in resp.headers.get("access-control-allow-methods", "")
+
+
+@pytest.mark.asyncio
+async def test_old_mangaluru_three_tier_zones_and_dynamic_rag_port_resolution(
+    async_client: AsyncClient,
+) -> None:
+    # 1. Verify 3-tier coastal-distance telemetry around Old Mangaluru Port
+    safe = await async_client.get(
+        "/api/v1/safety/coastal-distance", params={"lat": 12.8536, "lon": 74.8325}
+    )
+    assert safe.status_code == 200
+    assert safe.json()["zone_status"] == "SAFE"
+    assert safe.json()["swell_height_m"] == 1.1
+    assert safe.json()["wind_knots"] == 11.0
+
+    caution = await async_client.get(
+        "/api/v1/safety/coastal-distance", params={"lat": 12.845, "lon": 74.76}
+    )
+    assert caution.status_code == 200
+    assert caution.json()["zone_status"] == "CAUTION"
+    assert caution.json()["swell_height_m"] == 2.3
+    assert caution.json()["wind_knots"] == 22.0
+
+    red = await async_client.get(
+        "/api/v1/safety/coastal-distance", params={"lat": 12.82, "lon": 74.58}
+    )
+    assert red.status_code == 200
+    assert red.json()["zone_status"] == "DANGER"
+    assert red.json()["swell_height_m"] == 3.9
+    assert red.json()["wind_knots"] == 35.0
+
+    # 2. Rule A: Explicit port asked ("Karwar") overrides simulated Old Mangaluru Port
+    karwar_chat = await async_client.post(
+        "/api/v1/assistant/chat",
+        json={
+            "query": "What are the conditions at Karwar port?",
+            "language": "en",
+            "lat": 12.8536,
+            "lon": 74.8325,
+            "simulated_port": "Old Mangaluru Port (Bunder)",
+            "simulated_zone": "SAFE",
+        },
+    )
+    assert karwar_chat.status_code == 200
+    assert "Karwar" in karwar_chat.json()["answer"]
+
+    # 3. Rule B: Implicit query uses active simulated port ("Malpe") and zone ("CAUTION")
+    malpe_chat = await async_client.post(
+        "/api/v1/assistant/chat",
+        json={
+            "query": "Is it safe right now?",
+            "language": "en",
+            "lat": 13.3489,
+            "lon": 74.6812,
+            "simulated_port": "Malpe Fishing Harbor",
+            "simulated_zone": "CAUTION",
+        },
+    )
+    assert malpe_chat.status_code == 200
+    ans = malpe_chat.json()["answer"]
+    assert "Malpe" in ans
+    assert "2.3" in ans or "CAUTION" in ans

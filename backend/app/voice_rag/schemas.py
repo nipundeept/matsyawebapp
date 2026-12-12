@@ -99,6 +99,8 @@ class ChatQueryIn(BaseModel):
     session_id: UUID | None = None
     lat: float | None = Field(default=None, ge=-90.0, le=90.0)
     lon: float | None = Field(default=None, ge=-180.0, le=180.0)
+    simulated_port: str | None = Field(default=None, max_length=120)
+    simulated_zone: Literal["SAFE", "CAUTION", "RED"] | None = None
 
 
 class ChatAnswerOut(_SchemaBase):

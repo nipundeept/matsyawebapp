@@ -42,6 +42,8 @@ async def voice_query(
     session_id: UUID | None = Form(default=None),
     lat: float | None = Form(default=None),
     lon: float | None = Form(default=None),
+    simulated_port: str | None = Form(default=None),
+    simulated_zone: str | None = Form(default=None),
     want_tts_reply: bool = Form(default=True),
 ) -> ChatAnswerOut:
     """Transcribe uploaded audio and return a grounded assistant response."""
@@ -64,6 +66,8 @@ async def voice_query(
         session_id=session_id,
         lat=lat,
         lon=lon,
+        simulated_port=simulated_port,
+        simulated_zone=simulated_zone,
         want_tts_reply=want_tts_reply,
     )
 
@@ -125,6 +129,8 @@ async def chat_query(
         session_id=body.session_id,
         lat=body.lat,
         lon=body.lon,
+        simulated_port=body.simulated_port,
+        simulated_zone=body.simulated_zone,
         with_tts=False,
     )
 

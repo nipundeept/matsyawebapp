@@ -36,13 +36,7 @@ import { FishZoneDetailDrawer } from '../components/FishZoneDetailDrawer';
 
 type ZoneState = 'safe' | 'buffer' | 'restricted';
 
-const SIM_COORDS: Record<ZoneState, { lat: number; lon: number }> = {
-  safe: { lat: 14.8124, lon: 74.129 },
-  buffer: { lat: 14.855, lon: 73.94 },
-  restricted: { lat: 14.895, lon: 73.85 },
-};
-
-const HARBOUR_COORDS: [number, number] = [14.8136, 74.1295];
+const HARBOUR_COORDS: [number, number] = [12.8536, 74.8325];
 
 // Sample maritime zones off Karwar coast for daylight visual clarity alongside PostGIS API check
 const RESTRICTED_ZONE_POLY: [number, number][] = [
@@ -74,7 +68,7 @@ const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({
 
 export const LiveTrackingPage: React.FC = () => {
   const { lang, t, speakText } = useLanguage();
-  const { lat: demoLat, lon: demoLon, coordSource, coastalInfo, selectScenario, syncLiveGps } =
+  const { lat: demoLat, lon: demoLon, coordSource, coastalInfo, selectZone, syncLiveGps } =
     useDemo();
   const [zone, setZone] = useState<ZoneState>('safe');
   const [coords, setCoords] = useState<GeoPositionState>({
@@ -150,13 +144,11 @@ export const LiveTrackingPage: React.FC = () => {
   const handleSimulateZone = (nextZone: ZoneState) => {
     setZone(nextZone);
     if (nextZone === 'safe') {
-      selectScenario('malpe_safe');
-    } else if (nextZone === 'restricted') {
-      selectScenario('offshore_danger');
+      selectZone('SAFE');
+    } else if (nextZone === 'buffer') {
+      selectZone('CAUTION');
     } else {
-      const target = SIM_COORDS[nextZone];
-      setCoords((prev) => ({ ...prev, lat: target.lat, lon: target.lon }));
-      runGeofenceCheck(target.lat, target.lon);
+      selectZone('RED');
     }
   };
 
