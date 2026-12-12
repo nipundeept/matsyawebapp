@@ -785,3 +785,29 @@ export function getBrowserPosition(): Promise<GeoPositionState> {
     );
   });
 }
+
+export async function simulateWhatsapp<T>(payload: {
+  action: 'weather' | 'route' | 'timer' | 'ask';
+  lang: BackendStrictLanguage;
+  lat: number;
+  lon: number;
+  message?: string;
+  hours?: number;
+}): Promise<T> {
+  const { data } = await apiClient.post<{ data: T }>('/api/whatsapp/simulate', payload, {
+    timeout: 30000,
+  });
+  return data.data;
+}
+
+export async function transcribeSpeech(audio: Blob, lang: AppLanguage): Promise<string> {
+  const form = new FormData();
+  const ext = audio.type.includes('mp4') ? 'm4a' : audio.type.includes('ogg') ? 'ogg' : 'webm';
+  form.append('file', audio, `voice-note.${ext}`);
+  form.append('lang_hint', toAssistantLang(lang));
+  const { data } = await apiClient.post<{ transcript: string }>('/api/v1/assistant/stt', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 30000,
+  });
+  return data.transcript;
+}

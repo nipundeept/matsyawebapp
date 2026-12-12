@@ -6,6 +6,7 @@ import {
   Fish,
   Languages,
   Map as MapIcon,
+  MessageCircle,
   Mic,
   Navigation,
   Radio,
@@ -284,6 +285,14 @@ export const HomePage: React.FC = () => {
           <span>{t.toggleSubtitles}</span>
         </button>
       </div>
+
+      <Link
+        to="/whatsapp"
+        className="flex items-center justify-center gap-2 rounded-xl bg-[#005C4B] px-4 py-3 min-h-[52px] text-white font-extrabold shadow hover:bg-[#00483b]"
+      >
+        <MessageCircle className="w-5 h-5" aria-hidden="true" />
+        Open WhatsApp Bot
+      </Link>
 
       <StatusHero
         risk={currentRisk}

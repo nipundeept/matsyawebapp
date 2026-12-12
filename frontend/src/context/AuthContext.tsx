@@ -80,10 +80,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const profile = await fetchMyProfile();
       setUser(profile);
       writeCachedUser(profile);
-    } catch {
-      clearAuthTokens();
-      setUser(null);
-      writeCachedUser(null);
+    } catch (err) {
+      // Only a rejected token signs out; being offline keeps the cached session.
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      if (status === 401 || status === 403) {
+        clearAuthTokens();
+        setUser(null);
+        writeCachedUser(null);
+      }
     } finally {
       setLoading(false);
     }
