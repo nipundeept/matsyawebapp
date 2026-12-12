@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Crosshair,
   Fish,
+  MapPin,
   ShieldAlert,
   ShieldCheck,
   Volume2,
@@ -64,8 +65,10 @@ const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({
 }) => {
   const map = useMap();
   useEffect(() => {
-    map.setView(center, zoom);
-  }, [map, center, zoom]);
+    map.flyTo(center, zoom, { duration: 1.2 });
+    // `center` is a new array each render; fly only when the position really changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, center[0], center[1], zoom]);
   return null;
 };
 
@@ -170,6 +173,17 @@ export const LiveTrackingPage: React.FC = () => {
       : zone;
 
   const statusMeta = (() => {
+    if (coastalInfo?.is_inland) {
+      return {
+        bannerClass: 'bg-sky-50 border-sky-400 text-sky-950',
+        badgeClass: 'bg-sky-700 text-white',
+        badgeText: 'INLAND',
+        headline: `${coastalInfo.distance_to_coast_km.toFixed(1)} km from the coast`,
+        speakLine: `Inland position, ${coastalInfo.distance_to_coast_km.toFixed(0)} kilometres from the coast.`,
+        boatColor: '#0369A1',
+        Icon: MapPin,
+      };
+    }
     if (effectiveZone === 'restricted') {
       return {
         bannerClass: 'bg-error-container border-error text-on-error-container',
@@ -203,9 +217,19 @@ export const LiveTrackingPage: React.FC = () => {
     };
   })();
 
+  // The stored status lines carry sample distances; show the measured one instead.
+  const measured = (line: string): string => {
+    if (!coastalInfo || coastalInfo.is_inland) return line;
+    const km = coastalInfo.nearest_border_km.toFixed(1);
+    if (coastalInfo.zone_status === 'DANGER' && !geofence?.in_restricted_zone) {
+      return `${t.dangerBadge} · ${coastalInfo.swell_height_m.toFixed(1)} m · ${km} km`;
+    }
+    return line.replace(/14\.2|1\.8|0\.3/, km);
+  };
+
   const handleReadStatus = async () => {
     try {
-      const tts = await synthesizeAssistantSpeech(statusMeta.speakLine, lang);
+      const tts = await synthesizeAssistantSpeech(measured(statusMeta.speakLine), lang);
       const url = resolveBackendAudioUrl(tts.audio_url);
       if (url) {
         const audio = new Audio(url);
@@ -215,7 +239,7 @@ export const LiveTrackingPage: React.FC = () => {
     } catch {
       // Fallback cleanly to browser SpeechSynthesis
     }
-    speakText(statusMeta.speakLine);
+    speakText(measured(statusMeta.speakLine));
   };
 
   const StatusIcon = statusMeta.Icon;
@@ -314,7 +338,7 @@ export const LiveTrackingPage: React.FC = () => {
               {statusMeta.badgeText}
             </span>
             <h2 className="font-headline text-headline-md font-extrabold tabular-nums">
-              {statusMeta.headline}
+              {measured(statusMeta.headline)}
             </h2>
             <p className="text-body-md font-semibold mt-0.5">
               {t.geofenceBannerLabel}:{' '}

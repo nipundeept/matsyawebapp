@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -26,6 +28,7 @@ from app.core.exceptions import (
     ValidationDomainError,
 )
 from app.core.protocols import MessagingProvider
+from app.safety.sos_dispatch import deliver_to_contact, was_reached
 from app.safety.models import (
     Helpline,
     RestrictedZone,
@@ -40,8 +43,10 @@ from app.safety.schemas import (
     SOS_DISCLAIMER,
     GeofenceCheckOut,
     HelplineAdminIn,
+    ActiveSosOut,
     HelplineOut,
     OverdueCheckOut,
+    SosContactDelivery,
     SosEventOut,
     SosTriggerIn,
     TripLocationPingIn,
@@ -49,11 +54,16 @@ from app.safety.schemas import (
     TripOut,
     TripStartIn,
 )
-from app.users.models import User
+from app.services.twilio_service import TwilioMessagingService
+from app.users.models import EmergencyContact, OptInStatus, User
+
+logger = logging.getLogger(__name__)
 
 _SOS_TEMPLATE = "sos_emergency_alert"
 _SOS_CANCEL_TEMPLATE = "sos_cancelled_alert"
 _SOS_HELPLINES = "Indian Coast Guard 1554, Emergency 112."
+# Points for a logged incident. Cancelled (false alarm) incidents do not count towards the total.
+SAFETY_POINTS_PER_INCIDENT = 10
 _LOCATION_UNKNOWN = {
     "en": "unknown (no GPS from the phone)",
     "hi": "अज्ञात (फ़ोन से GPS नहीं मिला)",
@@ -424,7 +434,6 @@ class SosService:
         from sqlalchemy import cast
 
         from app.advisory.models import LandingSite
-        from app.services.twilio_service import TwilioMessagingService
 
         now = datetime.now(UTC)
         sos = SosEvent(
@@ -442,75 +451,200 @@ class SosService:
             trip = await db.get(Trip, data.trip_id)
             if trip is not None and trip.user_id == user.id:
                 trip.status = TripStatus.SOS.value
+        # Save the incident before any network call, so a messaging failure can never lose it.
+        await db.commit()
 
         # Resolve nearest coastal harbour via PostGIS
         harbor_name = "Malpe Fishing Harbor"
-        if data.lat is not None and data.lon is not None:
-            origin_pt = func.ST_SetSRID(func.ST_MakePoint(data.lon, data.lat), 4326)
-            nearest_name = await db.scalar(
-                select(LandingSite.name_en)
-                .where(LandingSite.is_active.is_(True))
-                .order_by(
-                    func.ST_Distance(
-                        cast(LandingSite.location, Geography),
-                        cast(origin_pt, Geography),
+        try:
+            if data.lat is not None and data.lon is not None:
+                origin_pt = func.ST_SetSRID(func.ST_MakePoint(data.lon, data.lat), 4326)
+                nearest_name = await db.scalar(
+                    select(LandingSite.name_en)
+                    .where(LandingSite.is_active.is_(True))
+                    .order_by(
+                        func.ST_Distance(
+                            cast(LandingSite.location, Geography),
+                            cast(origin_pt, Geography),
+                        )
                     )
+                    .limit(1)
                 )
-                .limit(1)
-            )
-            if nearest_name:
-                harbor_name = str(nearest_name)
-        elif user.home_site_id is not None:
-            home_site = await db.get(LandingSite, user.home_site_id)
-            if home_site is not None:
-                harbor_name = home_site.name_en
+                if nearest_name:
+                    harbor_name = str(nearest_name)
+            elif user.home_site_id is not None:
+                home_site = await db.get(LandingSite, user.home_site_id)
+                if home_site is not None:
+                    harbor_name = home_site.name_en
+        except Exception:  # noqa: BLE001 - the harbour name is only a hint
+            logger.exception("SOS harbour lookup failed")
+            await db.rollback()
+            await db.refresh(user)
+            await db.refresh(sos)
 
         lat_str = f"{data.lat:.5f}" if data.lat is not None else "Unknown"
         lon_str = f"{data.lon:.5f}" if data.lon is not None else "Unknown"
         user_label = user.display_name or user.phone_number
         vessel_label = user.fisher_id_code or user.phone_number
+        tracking = (
+            f"Live Tracking: https://maps.google.com/?q={lat_str},{lon_str}"
+            if data.lat is not None
+            else "No GPS fix from the phone."
+        )
         exact_sos_msg = (
             f"🚨 EMERGENCY SOS from {user_label} (Vessel: {vessel_label})! "
             f"Distress triggered at Lat {lat_str}, Lon {lon_str}. "
             f"Nearest harbor: {harbor_name}. "
-            f"Live Tracking: https://maps.google.com/?q={lat_str},{lon_str}"
+            f"{tracking}"
         )
 
-        # Preserve ACTIVE opted-in EmergencyContact alert workflow (WhatsApp + AlertLog)
-        active_contacts_count = await self._broadcast(
-            db,
-            user,
-            sos,
-            lat=data.lat,
-            lon=data.lon,
-            idempotency_prefix=f"sos:{sos.id}",
-            messaging=messaging,
-            now=now,
+        # ACTIVE opted-in EmergencyContact alert workflow (WhatsApp + AlertLog)
+        try:
+            active_contacts_count = await self._broadcast(
+                db,
+                user,
+                sos,
+                lat=data.lat,
+                lon=data.lon,
+                idempotency_prefix=f"sos:{sos.id}",
+                messaging=messaging,
+                now=now,
+            )
+        except Exception:  # noqa: BLE001
+            logger.exception("SOS opted-in contact broadcast failed")
+            active_contacts_count = 0
+            await db.rollback()
+            await db.refresh(user)
+            await db.refresh(sos)
+
+        deliveries = await self._dispatch_direct(
+            db, user, exact_sos_msg, data.contacts, twilio_service
         )
+        reached = sum(was_reached(d) for d in deliveries)
 
-        # Dispatch SMS & WhatsApp directly via TwilioMessagingService to user's onboarding emergency contacts
-        onboarding_phones: list[str] = []
-        for raw_phone in (user.emergency_contact_1_phone, user.emergency_contact_2_phone):
-            if raw_phone and raw_phone.strip() and raw_phone.strip() not in onboarding_phones:
-                onboarding_phones.append(raw_phone.strip())
-
-        direct_notified = 0
-        if onboarding_phones:
-            twilio_impl = twilio_service if twilio_service is not None else TwilioMessagingService()
-            for phone in onboarding_phones:
-                try:
-                    await twilio_impl.send_alert(phone, exact_sos_msg, channel="both")  # type: ignore[attr-defined]
-                    direct_notified += 1
-                except Exception:
-                    pass
-
-        sos.notified_contacts_count = max(active_contacts_count, direct_notified)
+        sos.notified_contacts_count = max(active_contacts_count, reached)
         await db.commit()
         await db.refresh(sos)
+        incidents = await db.scalar(
+            select(func.count())
+            .select_from(SosEvent)
+            .where(SosEvent.user_id == user.id, SosEvent.status != SosStatus.CANCELLED.value)
+        )
         out = self._to_out(sos, data.lat, data.lon)
         return out.model_copy(
-            update={"nearest_harbour": harbor_name, "alert_message": exact_sos_msg}
+            update={
+                "nearest_harbour": harbor_name,
+                "alert_message": exact_sos_msg,
+                "contact_deliveries": deliveries,
+                "safety_points_awarded": SAFETY_POINTS_PER_INCIDENT,
+                "safety_points_total": int(incidents or 0) * SAFETY_POINTS_PER_INCIDENT,
+            }
         )
+
+    async def _dispatch_direct(
+        self,
+        db: AsyncSession,
+        user: User,
+        message: str,
+        request_contacts: list[str] | None,
+        twilio_service: object | None,
+    ) -> list[SosContactDelivery]:
+        """SMS + WhatsApp to the profile contacts, else request contacts, else the demo number."""
+        targets: list[tuple[str, str | None, str]] = []
+        for raw, name in (
+            (user.emergency_contact_1_phone, user.emergency_contact_1_name),
+            (user.emergency_contact_2_phone, user.emergency_contact_2_name),
+        ):
+            if raw and raw.strip() and raw.strip() not in [t[0] for t in targets]:
+                targets.append((raw.strip(), name, "profile"))
+
+        if not targets:
+            for raw in request_contacts or []:
+                if raw.strip():
+                    targets.append((raw.strip(), None, "request"))
+
+        if not targets:
+            settings = get_settings()
+            has_opted_in = await db.scalar(
+                select(EmergencyContact.id)
+                .where(
+                    EmergencyContact.user_id == user.id,
+                    EmergencyContact.opt_in_status == OptInStatus.ACTIVE.value,
+                )
+                .limit(1)
+            )
+            fallback = settings.DEFAULT_TEST_WHATSAPP_TO
+            if has_opted_in is None and fallback and settings.APP_ENV != "production":
+                targets.append((fallback, "Demo fallback", "demo_fallback"))
+
+        if not targets:
+            return []
+        twilio = twilio_service if twilio_service is not None else TwilioMessagingService()
+        return list(
+            await asyncio.gather(
+                *(
+                    deliver_to_contact(twilio, phone, message, name=name, source=source)
+                    for phone, name, source in targets
+                )
+            )
+        )
+
+    async def resolve_sos(
+        self,
+        db: AsyncSession,
+        user: User,
+        sos_id: UUID,
+        twilio_service: object | None = None,
+    ) -> SosEventOut:
+        """Mark an SOS resolved ("SAFE") and send an all-clear to the direct contacts."""
+        sos = await self._owned_sos(db, user, sos_id)
+        if sos.status != SosStatus.ACTIVE.value:
+            raise ValidationDomainError("SOS is no longer active.", code="SOS_NOT_ACTIVE")
+        sos.status = SosStatus.RESOLVED.value
+        await db.commit()
+        await db.refresh(sos)
+        name = user.display_name or user.phone_number
+        deliveries = await self._dispatch_direct(
+            db,
+            user,
+            f"✅ ALL CLEAR: {name} has reported SAFE. The earlier Matsya SOS is resolved.",
+            None,
+            twilio_service,
+        )
+        return self._to_out(sos, None, None).model_copy(
+            update={"contact_deliveries": deliveries}
+        )
+
+    async def list_active_sos(self, db: AsyncSession) -> list[ActiveSosOut]:
+        """Open SOS beacons from the last 24 hours, newest first, for the shore monitor."""
+        rows = await db.execute(
+            select(
+                SosEvent,
+                User.display_name,
+                User.fisher_id_code,
+                func.ST_Y(SosEvent.location),
+                func.ST_X(SosEvent.location),
+            )
+            .join(User, User.id == SosEvent.user_id)
+            .where(
+                SosEvent.status == SosStatus.ACTIVE.value,
+                SosEvent.triggered_at >= datetime.now(UTC) - timedelta(hours=24),
+            )
+            .order_by(SosEvent.triggered_at.desc())
+            .limit(20)
+        )
+        return [
+            ActiveSosOut(
+                id=sos.id,
+                lat=float(lat) if lat is not None else None,
+                lon=float(lon) if lon is not None else None,
+                triggered_at=sos.triggered_at,
+                display_name=display_name,
+                vessel_id=vessel_id,
+                note=sos.note,
+            )
+            for sos, display_name, vessel_id, lat, lon in rows.all()
+        ]
 
     async def update_location(
         self,

@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { fishUi, translateFishData } from '../context/fishingStrings';
 import type { FishZoneOut, FishZoneRouteOut } from '../services/api';
 
 interface FishZoneDetailDrawerProps {
@@ -30,7 +31,8 @@ export const FishZoneDetailDrawer: React.FC<FishZoneDetailDrawerProps> = ({
   onClose,
   onNavigate,
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const tr = (value: string) => translateFishData(value, lang);
   const isHold = zone.safety_clearance === 'RESTRICTED_NO_GO';
   const isCaution = zone.safety_clearance === 'CAUTION_REQUIRED';
 
@@ -60,7 +62,7 @@ export const FishZoneDetailDrawer: React.FC<FishZoneDetailDrawerProps> = ({
   return (
     <div
       role="dialog"
-      aria-label={zone.name}
+      aria-label={tr(zone.name)}
       className="bg-surface-container-lowest border-2 border-outline-variant rounded-t-2xl sm:rounded-xl shadow-xl p-5 space-y-4"
     >
       <div className="flex items-start justify-between gap-3">
@@ -68,23 +70,23 @@ export const FishZoneDetailDrawer: React.FC<FishZoneDetailDrawerProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-label-sm font-extrabold bg-primary text-on-primary">
               <Fish className="w-3.5 h-3.5" aria-hidden="true" />
-              {zone.zone_type}
+              {lang === 'en' ? zone.zone_type : tr(zone.zone_type)}
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-label-sm font-bold bg-secondary-container text-on-secondary-container">
-              {t.fishConfidenceLabel}: {zone.confidence_label} ({Math.round(zone.confidence_score * 100)}%)
+              {t.fishConfidenceLabel}: {tr(zone.confidence_label)} ({Math.round(zone.confidence_score * 100)}%)
             </span>
           </div>
           <h3 className="font-headline text-headline-md font-extrabold text-primary">
-            {zone.name}
+            {tr(zone.name)}
           </h3>
           <p className="text-body-md font-semibold text-on-surface-variant flex flex-wrap items-center gap-3 tabular-nums">
             <span className="inline-flex items-center gap-1">
               <Compass className="w-4 h-4 text-primary" aria-hidden="true" />
-              {zone.distance_km.toFixed(1)} km · {Math.round(zone.bearing_deg)}°
+              {zone.distance_km.toFixed(1)} {fishUi('km', lang)} · {Math.round(zone.bearing_deg)}°
             </span>
             <span className="inline-flex items-center gap-1">
               <Anchor className="w-4 h-4 text-secondary" aria-hidden="true" />
-              {zone.nearest_harbour} ({zone.harbour_risk})
+              {tr(zone.nearest_harbour)} ({lang === 'en' ? zone.harbour_risk : tr(zone.harbour_risk)})
             </span>
           </p>
         </div>
@@ -107,7 +109,11 @@ export const FishZoneDetailDrawer: React.FC<FishZoneDetailDrawerProps> = ({
         <div className="min-w-0">
           <p className="text-label-md font-extrabold uppercase tracking-wide">{clearanceMeta.text}</p>
           <p className="text-body-md font-semibold mt-0.5">
-            {zone.safety_warning ?? (isHold ? t.fishWeatherHoldWarn : zone.advisory_note ?? t.fishHintDisclaimer)}
+            {zone.safety_warning && lang === 'en'
+              ? zone.safety_warning
+              : isHold
+                ? t.fishWeatherHoldWarn
+                : tr(zone.safety_warning ?? zone.advisory_note ?? t.fishHintDisclaimer)}
           </p>
         </div>
       </div>
@@ -124,7 +130,7 @@ export const FishZoneDetailDrawer: React.FC<FishZoneDetailDrawerProps> = ({
                 key={species}
                 className="px-3 py-1 rounded-full bg-primary-container text-on-primary-container text-label-md font-bold"
               >
-                {species}
+                {tr(species)}
               </span>
             ))}
           </div>

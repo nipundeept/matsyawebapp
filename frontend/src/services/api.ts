@@ -27,7 +27,14 @@ export function toBackendStrictLang(lang: AppLanguage): BackendStrictLanguage {
   if (lang === 'kn' || lang === 'hi' || lang === 'en') {
     return lang;
   }
+  if (lang === 'kok') return 'hi';
+  if (lang === 'tulu') return 'kn';
   return 'en';
+}
+
+/** The assistant also handles ml/ta; Konkani and Tulu use their nearest supported language. */
+export function toAssistantLang(lang: AppLanguage): AppLanguage {
+  return lang === 'kok' ? 'hi' : lang === 'tulu' ? 'kn' : lang;
 }
 
 export const apiClient = axios.create({
@@ -201,7 +208,33 @@ export interface SafeRouteOut {
   disclaimer: string;
 }
 
+export type ChannelStatus = 'sent' | 'failed' | 'dry_run' | 'invalid_number';
+
+export interface SosContactDelivery {
+  phone: string;
+  name?: string | null;
+  source: 'profile' | 'request' | 'demo_fallback';
+  sms_status: ChannelStatus;
+  whatsapp_status: ChannelStatus;
+  sms_error?: string | null;
+  whatsapp_error?: string | null;
+}
+
+export interface ActiveSosOut {
+  id: string;
+  lat?: number | null;
+  lon?: number | null;
+  triggered_at: string;
+  display_name?: string | null;
+  vessel_id?: string | null;
+  note?: string | null;
+}
+
 export interface SosEventOut {
+  contact_deliveries?: SosContactDelivery[];
+  incident_logged?: boolean;
+  safety_points_awarded?: number;
+  safety_points_total?: number;
   id: string;
   status: 'ACTIVE' | 'CANCELLED' | 'RESOLVED';
   lat?: number | null;
@@ -434,7 +467,17 @@ export async function triggerSos(payload: {
   trip_id?: string | null;
   note?: string | null;
 }): Promise<SosEventOut> {
-  const { data } = await apiClient.post<SosEventOut>('/api/v1/safety/sos', payload);
+  const { data } = await apiClient.post<SosEventOut>('/api/sos', payload);
+  return data;
+}
+
+export async function resolveSos(sosId: string): Promise<SosEventOut> {
+  const { data } = await apiClient.post<SosEventOut>(`/api/sos/${sosId}/resolve`);
+  return data;
+}
+
+export async function fetchActiveSos(): Promise<ActiveSosOut[]> {
+  const { data } = await apiClient.get<ActiveSosOut[]>('/api/sos/active');
   return data;
 }
 
@@ -455,7 +498,7 @@ export async function askAssistantText(payload: {
     '/api/v1/assistant/chat',
     {
       query: payload.query,
-      language: payload.language,
+      language: toAssistantLang(payload.language),
       site_id: payload.site_id ?? null,
       session_id: payload.session_id ?? null,
       lat: payload.lat ?? null,
@@ -487,7 +530,7 @@ export async function askAssistantVoice(payload: {
           ? 'ogg'
           : 'webm';
   formData.append('file', payload.audioBlob, payload.filename || `voice-query.${ext}`);
-  if (payload.langHint) formData.append('lang_hint', payload.langHint);
+  if (payload.langHint) formData.append('lang_hint', toAssistantLang(payload.langHint));
   if (payload.siteId) formData.append('site_id', payload.siteId);
   if (payload.sessionId) formData.append('session_id', payload.sessionId);
   if (payload.lat !== undefined && payload.lat !== null) formData.append('lat', String(payload.lat));
@@ -509,7 +552,7 @@ export async function synthesizeAssistantSpeech(
     '/api/v1/assistant/tts',
     {
       text: text.slice(0, 4000),
-      language: lang,
+      language: toAssistantLang(lang),
     },
     { timeout: 60000 },
   );
@@ -741,4 +784,30 @@ export function getBrowserPosition(): Promise<GeoPositionState> {
       { enableHighAccuracy: true, timeout: 4500, maximumAge: 60000 },
     );
   });
+}
+
+export async function simulateWhatsapp<T>(payload: {
+  action: 'weather' | 'route' | 'timer' | 'ask';
+  lang: BackendStrictLanguage;
+  lat: number;
+  lon: number;
+  message?: string;
+  hours?: number;
+}): Promise<T> {
+  const { data } = await apiClient.post<{ data: T }>('/api/whatsapp/simulate', payload, {
+    timeout: 30000,
+  });
+  return data.data;
+}
+
+export async function transcribeSpeech(audio: Blob, lang: AppLanguage): Promise<string> {
+  const form = new FormData();
+  const ext = audio.type.includes('mp4') ? 'm4a' : audio.type.includes('ogg') ? 'ogg' : 'webm';
+  form.append('file', audio, `voice-note.${ext}`);
+  form.append('lang_hint', toAssistantLang(lang));
+  const { data } = await apiClient.post<{ transcript: string }>('/api/v1/assistant/stt', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 30000,
+  });
+  return data.transcript;
 }

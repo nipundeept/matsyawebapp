@@ -15,6 +15,7 @@ import { ShoreDashboardPage } from './pages/ShoreDashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
 import { OnboardingPage } from './pages/OnboardingPage';
+import { WhatsAppBotPWA } from './pages/WhatsAppBotPWA';
 
 const RequireSetup: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { loading, isAuthenticated, setupCompleted } = useAuth();
@@ -77,6 +78,8 @@ export const App: React.FC = () => {
                 }
               />
               <Route path="/setup" element={<RequireAuthForSetup />} />
+              {/* Public: the in-app bot works for guests and installs as its own app. */}
+              <Route path="/whatsapp" element={<WhatsAppBotPWA />} />
 
               <Route
                 path="/"

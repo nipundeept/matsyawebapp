@@ -41,6 +41,8 @@ const LANG_SHORT: Record<AppLanguage, string> = {
   kn: 'ಕ',
   ml: 'മ',
   ta: 'த',
+  kok: 'को',
+  tulu: 'ತು',
 };
 
 interface LayoutProps {

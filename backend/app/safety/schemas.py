@@ -65,12 +65,26 @@ class SosTriggerIn(_InputBase):
     lon: float | None = Field(default=None, ge=-180.0, le=180.0)
     trip_id: UUID | None = None
     note: str | None = Field(default=None, max_length=1000)
+    # Used only when the account has no stored emergency contacts.
+    contacts: list[str] | None = Field(default=None, max_length=2)
 
     @model_validator(mode="after")
     def _both_or_neither(self) -> SosTriggerIn:
         if (self.lat is None) != (self.lon is None):
             raise ValueError("Provide both lat and lon, or neither.")
         return self
+
+
+class SosContactDelivery(_OutputBase):
+    phone: str
+    name: str | None = None
+    source: Literal["profile", "request", "demo_fallback"]
+    sms_status: Literal["sent", "failed", "dry_run", "invalid_number"]
+    whatsapp_status: Literal["sent", "failed", "dry_run", "invalid_number"]
+    sms_sid: str | None = None
+    whatsapp_sid: str | None = None
+    sms_error: str | None = None
+    whatsapp_error: str | None = None
 
 
 class SosEventOut(_OutputBase):
@@ -86,6 +100,20 @@ class SosEventOut(_OutputBase):
     cancelled_at: datetime | None = None
     cellular_warning: str = CELLULAR_WARNING
     disclaimer: str = SOS_DISCLAIMER
+    contact_deliveries: list[SosContactDelivery] = Field(default_factory=list)
+    incident_logged: bool = True
+    safety_points_awarded: int = 0
+    safety_points_total: int = 0
+
+
+class ActiveSosOut(_OutputBase):
+    id: UUID
+    lat: float | None = None
+    lon: float | None = None
+    triggered_at: datetime
+    display_name: str | None = None
+    vessel_id: str | None = None
+    note: str | None = None
 
 
 class CoastalDistanceOut(_OutputBase):

@@ -16,7 +16,7 @@ export interface VoiceGuideUiCopy {
   prompts: VoiceQuickPrompt[];
 }
 
-export const VOICE_GUIDE_COPY: Record<AppLanguage, VoiceGuideUiCopy> = {
+const BASE_VOICE_GUIDE_COPY: Record<Exclude<AppLanguage, 'kok' | 'tulu'>, VoiceGuideUiCopy> = {
   en: {
     micTooShort: 'Hold and speak clearly for at least 1 second.',
     listenBtn: 'Listen',
@@ -92,4 +92,10 @@ export const VOICE_GUIDE_COPY: Record<AppLanguage, VoiceGuideUiCopy> = {
       { id: 'emergency', label: 'கடலோர காவல்படை அவசர உதவி', query: 'கடலில் அவசர உதவி தேவை, யாரை அழைப்பது மற்றும் என்ன செய்வது?' },
     ],
   },
+};
+
+export const VOICE_GUIDE_COPY: Record<AppLanguage, VoiceGuideUiCopy> = {
+  ...BASE_VOICE_GUIDE_COPY,
+  kok: BASE_VOICE_GUIDE_COPY.hi,
+  tulu: BASE_VOICE_GUIDE_COPY.kn,
 };
