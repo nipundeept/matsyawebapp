@@ -70,7 +70,7 @@ export const DemoSimulationPanel: React.FC = () => {
         type="button"
         onClick={() => setExpanded(true)}
         aria-label="Open Demo Simulation Panel"
-        className={`fixed top-[76px] right-2 z-[450] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold shadow-lg border border-white/60 ${statusPill.bg}`}
+        className={`fixed top-[76px] md:top-[134px] right-2 z-[450] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold shadow-lg border border-white/60 ${statusPill.bg}`}
       >
         <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
         <StatusIcon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -82,7 +82,7 @@ export const DemoSimulationPanel: React.FC = () => {
   return (
     <aside
       aria-label="Demo Simulation Panel"
-      className="fixed top-20 right-3 z-[450] w-[320px] max-w-[calc(100vw-1.5rem)] rounded-xl border-2 border-slate-300 bg-white/95 backdrop-blur shadow-2xl text-slate-900 overflow-hidden"
+      className="fixed top-20 md:top-[134px] right-3 z-[450] w-[320px] max-w-[calc(100vw-1.5rem)] rounded-xl border-2 border-slate-300 bg-white/95 backdrop-blur shadow-2xl text-slate-900 overflow-hidden max-h-[calc(100dvh-10rem)] overflow-y-auto"
     >
       {/* Header Bar */}
       <div className="flex items-center justify-between gap-2 bg-slate-900 text-white px-3 py-2.5">

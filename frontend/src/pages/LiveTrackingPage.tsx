@@ -217,9 +217,19 @@ export const LiveTrackingPage: React.FC = () => {
     };
   })();
 
+  // The stored status lines carry sample distances; show the measured one instead.
+  const measured = (line: string): string => {
+    if (!coastalInfo || coastalInfo.is_inland) return line;
+    const km = coastalInfo.nearest_border_km.toFixed(1);
+    if (coastalInfo.zone_status === 'DANGER' && !geofence?.in_restricted_zone) {
+      return `${t.dangerBadge} · ${coastalInfo.swell_height_m.toFixed(1)} m · ${km} km`;
+    }
+    return line.replace(/14\.2|1\.8|0\.3/, km);
+  };
+
   const handleReadStatus = async () => {
     try {
-      const tts = await synthesizeAssistantSpeech(statusMeta.speakLine, lang);
+      const tts = await synthesizeAssistantSpeech(measured(statusMeta.speakLine), lang);
       const url = resolveBackendAudioUrl(tts.audio_url);
       if (url) {
         const audio = new Audio(url);
@@ -229,7 +239,7 @@ export const LiveTrackingPage: React.FC = () => {
     } catch {
       // Fallback cleanly to browser SpeechSynthesis
     }
-    speakText(statusMeta.speakLine);
+    speakText(measured(statusMeta.speakLine));
   };
 
   const StatusIcon = statusMeta.Icon;
@@ -328,7 +338,7 @@ export const LiveTrackingPage: React.FC = () => {
               {statusMeta.badgeText}
             </span>
             <h2 className="font-headline text-headline-md font-extrabold tabular-nums">
-              {statusMeta.headline}
+              {measured(statusMeta.headline)}
             </h2>
             <p className="text-body-md font-semibold mt-0.5">
               {t.geofenceBannerLabel}:{' '}

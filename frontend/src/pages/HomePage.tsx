@@ -123,7 +123,12 @@ export const HomePage: React.FC = () => {
       title: t.cardLiveTitle,
       desc: t.cardLiveDesc,
       sub: t.cardLiveSub,
-      badge: t.cardLiveBadge,
+      badge:
+        coastalInfo && !coastalInfo.is_inland
+          ? t.cardLiveBadge.replace('14.2', coastalInfo.nearest_border_km.toFixed(1))
+          : coastalInfo
+            ? `${coastalInfo.distance_to_coast_km.toFixed(0)} km`
+            : t.cardLiveBadge,
       icon: MapIcon,
       containerClass:
         'bg-surface-container-lowest border-2 border-outline-variant hover:border-primary',
