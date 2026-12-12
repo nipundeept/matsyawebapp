@@ -166,8 +166,12 @@ def _infer_audio_format(mime_type: str, filename: str | None = None) -> tuple[st
     lowered = f"{mime_type or ''} {filename or ''}".lower()
     if "wav" in lowered:
         return "wav", "wav"
-    if "ogg" in lowered or "opus" in lowered:
+    if "webm" in lowered:
+        return "webm", "webm"
+    if "ogg" in lowered:
         return "ogg", "ogg"
+    if "opus" in lowered:
+        return "opus", "opus"
     if "m4a" in lowered or "mp4" in lowered or "aac" in lowered:
         return "m4a", "mp4"
     if "mp3" in lowered or "mpeg" in lowered:
