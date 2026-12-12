@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -35,6 +36,9 @@ def register_jobs(target_scheduler: AsyncIOScheduler | None = None) -> None:
         hours=3,
         id="forecast_pipeline_job",
         replace_existing=True,
+        # Also run at boot. An interval job first fires one full interval after start, so a
+        # server restarted more often than that would never refresh and would show NO_DATA.
+        next_run_time=datetime.now(sched.timezone),
     )
     sched.add_job(
         run_cyclone_ingestion_job,
