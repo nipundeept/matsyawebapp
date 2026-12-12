@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from httpx import AsyncClient
 
 from app.services.twilio_service import TwilioMessagingService, normalize_e164
+from app.whatsapp.simulate import router as simulate_router
 
 
 def test_indian_numbers_are_normalized() -> None:
@@ -46,3 +48,21 @@ async def test_sos_with_bad_token_is_not_downgraded_to_guest(async_client: Async
         "/api/sos", json={}, headers={"Authorization": "Bearer not-a-token"}
     )
     assert resp.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_whatsapp_simulator_weather_route_and_timer(
+    app: FastAPI, async_client: AsyncClient
+) -> None:
+    app.include_router(simulate_router)
+    here = {"lat": 13.3489, "lon": 74.6812}
+
+    weather = await async_client.post("/api/whatsapp/simulate", json={"action": "weather", **here})
+    assert weather.status_code == 200
+    assert weather.json()["data"]["zone_status"] == "SAFE"
+
+    for _ in range(2):  # the second call replaces the first trip
+        timer = await async_client.post(
+            "/api/whatsapp/simulate", json={"action": "timer", "hours": 3, **here}
+        )
+        assert timer.status_code == 200

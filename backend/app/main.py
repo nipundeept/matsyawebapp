@@ -25,6 +25,7 @@ from app.users.router import auth_alias_router
 from app.users.router import router as users_router
 from app.voice_rag.router import router as voice_rag_router
 from app.whatsapp.client import build_messaging_provider
+from app.whatsapp.simulate import router as whatsapp_simulate_router
 
 
 @asynccontextmanager
@@ -82,6 +83,7 @@ def create_app() -> FastAPI:
     application.include_router(safety_alias_router)
     application.include_router(voice_rag_router)
     application.include_router(admin_router)
+    application.include_router(whatsapp_simulate_router)
 
     with contextlib.suppress(ImportError):
         from app.whatsapp.webhook import router as whatsapp_router
