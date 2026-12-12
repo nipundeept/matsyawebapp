@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Crosshair,
   Fish,
+  MapPin,
   ShieldAlert,
   ShieldCheck,
   Volume2,
@@ -64,8 +65,10 @@ const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({
 }) => {
   const map = useMap();
   useEffect(() => {
-    map.setView(center, zoom);
-  }, [map, center, zoom]);
+    map.flyTo(center, zoom, { duration: 1.2 });
+    // `center` is a new array each render; fly only when the position really changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, center[0], center[1], zoom]);
   return null;
 };
 
@@ -170,6 +173,17 @@ export const LiveTrackingPage: React.FC = () => {
       : zone;
 
   const statusMeta = (() => {
+    if (coastalInfo?.is_inland) {
+      return {
+        bannerClass: 'bg-sky-50 border-sky-400 text-sky-950',
+        badgeClass: 'bg-sky-700 text-white',
+        badgeText: 'INLAND',
+        headline: `${coastalInfo.distance_to_coast_km.toFixed(1)} km from the coast`,
+        speakLine: `Inland position, ${coastalInfo.distance_to_coast_km.toFixed(0)} kilometres from the coast.`,
+        boatColor: '#0369A1',
+        Icon: MapPin,
+      };
+    }
     if (effectiveZone === 'restricted') {
       return {
         bannerClass: 'bg-error-container border-error text-on-error-container',

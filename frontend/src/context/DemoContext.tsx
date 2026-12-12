@@ -41,7 +41,7 @@ export const DEMO_SCENARIOS: DemoScenarioPreset[] = [
   {
     id: 'mysuru_inland',
     label: 'Mysuru Location (Inland / Test)',
-    shortLabel: 'Mysuru Inland (~160+ km E)',
+    shortLabel: 'Mysuru Inland',
     lat: 12.2958,
     lon: 76.6394,
     description: 'Inland fallback — computes distance to Coastal Karnataka',
@@ -56,6 +56,7 @@ function playHazardAlertChime(): void {
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
+    ctx.resume().catch(() => {});
     const notes = [880, 660, 880, 987.77];
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -98,12 +99,35 @@ interface DemoContextValue {
 
 const DemoContext = createContext<DemoContextValue | undefined>(undefined);
 
+// Same shoreline baseline as the backend's PostGIS query, [lat, lon].
+const COAST_BASELINE: [number, number][] = [
+  [12.853, 74.832],
+  [13.3489, 74.6812],
+  [13.621, 74.69],
+  [13.987, 74.544],
+  [14.281, 74.442],
+  [14.8136, 74.1295],
+];
+
+/** Offline stand-in for ST_Distance: nearest point on the baseline, flat-earth per segment. */
+function distanceToCoastKm(lat: number, lon: number): number {
+  const kx = 111.32 * Math.cos((lat * Math.PI) / 180);
+  const ky = 110.6;
+  let best = Infinity;
+  for (let i = 1; i < COAST_BASELINE.length; i += 1) {
+    const ax = (COAST_BASELINE[i - 1][1] - lon) * kx;
+    const ay = (COAST_BASELINE[i - 1][0] - lat) * ky;
+    const dx = (COAST_BASELINE[i][1] - lon) * kx - ax;
+    const dy = (COAST_BASELINE[i][0] - lat) * ky - ay;
+    const u = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy)));
+    best = Math.min(best, Math.hypot(ax + u * dx, ay + u * dy));
+  }
+  return Math.round(best * 10) / 10;
+}
+
 function computeFallbackCoastalDistance(lat: number, lon: number): CoastalDistanceOut {
   const approxCoastLon = 74.85 - Math.max(0, lat - 12.85) * 0.36;
-  // Geodesic approximation (km per deg)
-  const dLatKm = (lat - 13.3489) * 111.0;
-  const dLonKm = (lon - approxCoastLon) * 108.0;
-  const distCoast = Math.round(Math.hypot(Math.min(0, dLatKm) * 0.25, dLonKm) * 10) / 10;
+  const distCoast = distanceToCoastKm(lat, lon);
   const isInland = lon > approxCoastLon + 0.18 && distCoast > 20;
   const inHazard = !isInland && lon <= approxCoastLon - 0.22 && lat >= 13.0 && lat <= 14.2;
 
@@ -113,8 +137,8 @@ function computeFallbackCoastalDistance(lat: number, lon: number): CoastalDistan
       lon,
       is_inland: true,
       nearest_harbour_name: 'Mangaluru / Malpe Harbor',
-      distance_to_coast_km: Math.max(158.4, distCoast),
-      nearest_border_km: Math.max(180.6, distCoast + 22.2),
+      distance_to_coast_km: distCoast,
+      nearest_border_km: Math.round((distCoast + 22.2) * 10) / 10,
       zone_status: 'INLAND',
       swell_height_m: 1.4,
       wind_knots: 11,
@@ -128,7 +152,7 @@ function computeFallbackCoastalDistance(lat: number, lon: number): CoastalDistan
       lon,
       is_inland: false,
       nearest_harbour_name: 'Malpe Fishing Harbor',
-      distance_to_coast_km: Math.max(25.0, distCoast),
+      distance_to_coast_km: distCoast,
       nearest_border_km: 4.5,
       zone_status: 'DANGER',
       swell_height_m: 3.8,
@@ -142,13 +166,13 @@ function computeFallbackCoastalDistance(lat: number, lon: number): CoastalDistan
     lon,
     is_inland: false,
     nearest_harbour_name: 'Malpe Fishing Harbor',
-    distance_to_coast_km: Math.min(2.4, Math.abs(dLonKm)),
+    distance_to_coast_km: distCoast,
     nearest_border_km: 22.4,
     zone_status: 'SAFE',
     swell_height_m: 1.1,
-    wind_knots: 9,
+    wind_knots: 12,
     advisory_summary:
-      'According to INCOIS High Wave Warning (Alert ID: INC-2026-042) and IMD Cyclone Advisory: Swells at Malpe Fishing Harbor are 1.1 meters, wind speed 9 knots.',
+      'According to INCOIS High Wave Warning (Alert ID: INC-2026-042) and IMD Cyclone Advisory: Swells at Malpe Fishing Harbor are 1.1 meters, wind speed 12 knots.',
   };
 }
 

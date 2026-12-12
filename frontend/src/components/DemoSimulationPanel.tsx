@@ -13,10 +13,10 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { DEMO_SCENARIOS, useDemo } from '../context/DemoContext';
-import { useDemoMode } from '../context/demoMode';
+import { useDemoPanelVisible } from '../context/demoMode';
 
 export const DemoSimulationPanel: React.FC = () => {
-  const demoMode = useDemoMode();
+  const panelVisible = useDemoPanelVisible();
   const {
     scenarioId,
     lat,
@@ -60,8 +60,8 @@ export const DemoSimulationPanel: React.FC = () => {
 
   const StatusIcon = statusPill.icon;
 
-  // Demo-only tooling: real users never see it (see context/demoMode.ts to turn it on).
-  if (!demoMode) return null;
+  // Hidden only if someone opted out with `?demo=0` (see context/demoMode.ts).
+  if (!panelVisible) return null;
 
   // Collapsed: a small chip so it no longer covers page content on phones.
   if (!expanded) {
@@ -74,11 +74,7 @@ export const DemoSimulationPanel: React.FC = () => {
       >
         <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
         <StatusIcon className="w-3.5 h-3.5" aria-hidden="true" />
-        <span className="tabular-nums">
-          {coastalInfo
-            ? `${coastalInfo.swell_height_m.toFixed(1)}m · ${coastalInfo.wind_knots.toFixed(0)}kt`
-            : 'DEMO'}
-        </span>
+        <span>Demo Sim</span>
       </button>
     );
   }
@@ -249,6 +245,19 @@ export const DemoSimulationPanel: React.FC = () => {
               </label>
             </div>
           </div>
+
+          {coastalInfo && (
+            <p className="rounded-lg border border-slate-200 p-2 font-bold text-slate-700">
+              Simulated conditions:{' '}
+              {status === 'DANGER'
+                ? `active cyclone warning · maritime boundary ${coastalInfo.nearest_border_km.toFixed(1)} km`
+                : status === 'CAUTION'
+                  ? 'maritime boundary near'
+                  : status === 'INLAND'
+                    ? 'on land, no sea hazard at this position'
+                    : 'weather clear'}
+            </p>
+          )}
 
           {/* PostGIS Distance Metrics */}
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-1">

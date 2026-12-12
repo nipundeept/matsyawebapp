@@ -36,8 +36,9 @@ const ZONE_COLOR: Record<FishZoneOut['safety_clearance'], string> = {
 const MapFocus: React.FC<{ center: [number, number] }> = ({ center }) => {
   const map = useMap();
   useEffect(() => {
-    map.setView(center);
-  }, [map, center]);
+    map.flyTo(center, map.getZoom(), { duration: 1.2 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, center[0], center[1]]);
   return null;
 };
 
@@ -131,6 +132,8 @@ export const FishingZonesPage: React.FC = () => {
 
   useEffect(() => {
     setCoords({ lat: demoLat, lon: demoLon, source: 'fallback' });
+    setSelectedZone(null);
+    setActiveRoute(null);
     loadZones(demoLat, demoLon, speciesQuery, typeFilter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demoLat, demoLon, typeFilter]);
