@@ -795,12 +795,11 @@ export function getBrowserPosition(): Promise<GeoPositionState> {
 }
 
 export async function simulateWhatsapp<T>(payload: {
-  action: 'weather' | 'route' | 'timer' | 'ask';
+  action: 'weather' | 'route' | 'ask';
   lang: BackendStrictLanguage;
   lat: number;
   lon: number;
   message?: string;
-  hours?: number;
 }): Promise<T> {
   const { data } = await apiClient.post<{ data: T }>('/api/whatsapp/simulate', payload, {
     timeout: 30000,

@@ -24,7 +24,7 @@ import {
 } from '../services/api';
 
 const ACTIVE_SOS_KEY = 'matsya_bot_sos_id';
-const CHIPS = ['hi', '1 - Weather', '2 - Harbor Route', '3 - Return Timer', '🚨 SOS', 'SAFE'];
+const CHIPS = ['hi', '1 - Weather', '2 - Harbor Route', '3 - 🚨 SOS', 'SAFE'];
 
 interface Message {
   id: number;
@@ -36,7 +36,7 @@ interface Message {
   link?: { href: string; label: string };
 }
 
-type Stage = 'language' | 'menu' | 'hours';
+type Stage = 'language' | 'menu';
 type Reply = Pick<Message, 'text' | 'sos' | 'link'>;
 
 interface InstallPromptEvent extends Event {
@@ -183,25 +183,6 @@ export const WhatsAppBotPWA: React.FC = () => {
     }
   };
 
-  const setTimer = async (value: string): Promise<Reply> => {
-    const c = BOT_COPY[lang.current];
-    const hours = Number(value);
-    if (!Number.isFinite(hours) || hours <= 0 || hours > 72) return { text: c.badHours };
-    stage.current = 'menu';
-    try {
-      const data = await simulateWhatsapp<{ expected_return_at: string }>({
-        action: 'timer',
-        hours,
-        lang: toBackendStrictLang(lang.current),
-        lat: place.lat,
-        lon: place.lon,
-      });
-      return { text: `${c.timerSet} *${new Date(data.expected_return_at).toLocaleString()}*` };
-    } catch {
-      return { text: c.timerFailed };
-    }
-  };
-
   const route = async (): Promise<Reply> => {
     const c = BOT_COPY[lang.current];
     try {
@@ -244,11 +225,12 @@ export const WhatsAppBotPWA: React.FC = () => {
   };
 
   const answer = async (text: string): Promise<Reply> => {
+    const isSosChip = /^3\s*-\s*🚨?\s*sos$/i.test(text.trim());
     // "2 - Harbor Route" style chips carry their menu number first.
-    const value = normalizeInput(text).replace(/^([1-5])\s*-\s.*$/, '$1');
+    const value = normalizeInput(text).replace(/^([1-3])\s*-\s.*$/, '$1');
 
     // Safety first: these work at any point of the conversation.
-    if (isDistress(text) || (value === '4' && stage.current === 'menu')) return sendSos();
+    if (isDistress(text) || isSosChip || (value === '3' && stage.current === 'menu')) return sendSos();
     if (value === 'safe') return closeSos();
     if (['hi', 'hello', 'start', 'namaste', 'namaskara'].includes(value)) {
       stage.current = 'language';
@@ -258,20 +240,9 @@ export const WhatsAppBotPWA: React.FC = () => {
       const next = BOT_LANGS[Number(value) - 1];
       return next ? chooseLanguage(next) : { text: LANGUAGE_PICKER };
     }
-    if (stage.current === 'hours') {
-      if (value === '0' || value === 'menu') {
-        stage.current = 'menu';
-        return { text: BOT_COPY[lang.current].menu };
-      }
-      return setTimer(value);
-    }
     if (value === '0' || value === 'menu') return { text: BOT_COPY[lang.current].menu };
     if (isWeatherQuery(value)) return weather();
     if (value === '2') return route();
-    if (value === '3') {
-      stage.current = 'hours';
-      return { text: BOT_COPY[lang.current].askHours };
-    }
     try {
       const data = await simulateWhatsapp<{ answer: string }>({
         action: 'ask',

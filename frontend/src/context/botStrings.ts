@@ -22,10 +22,6 @@ export interface BotCopy {
   offline: string;
   routeTitle: string;
   openMap: string;
-  askHours: string;
-  badHours: string;
-  timerSet: string;
-  timerFailed: string;
   sosTitle: string;
   sosLogged: string;
   sosNotReached: string;
@@ -40,7 +36,7 @@ export interface BotCopy {
 
 export const BOT_COPY: Record<BotLang, BotCopy> = {
   en: {
-    menu: '*Main Menu*\n1. 🌊 Weather\n2. 🧭 Harbour Route\n3. ⏱️ Return Timer\n4. 🚨 SOS\n\nSend SAFE to close an SOS. Send "hi" to change language.',
+    menu: '*Main Menu*\n1. 🌊 Weather\n2. 🧭 Harbour Route\n3. 🚨 SOS\n\nSend SAFE to close an SOS. Send "hi" to change language.',
     weatherTitle: 'Sea Weather',
     swell: 'Swell',
     wind: 'Wind',
@@ -50,10 +46,6 @@ export const BOT_COPY: Record<BotLang, BotCopy> = {
     offline: 'No connection: estimate from this device.',
     routeTitle: 'Nearest safe harbour',
     openMap: 'Open in Google Maps',
-    askHours: 'In how many hours will you return? (1–72)',
-    badHours: 'Please send a number of hours from 1 to 72.',
-    timerSet: '✅ Return timer set for',
-    timerFailed: '⚠️ The timer was NOT saved. Tell someone your return time.',
     sosTitle: 'SOS EMERGENCY ACTIVATED',
     sosLogged: 'Incident saved. Beacon active on Shore Command.',
     sosNotReached: 'NO emergency contact was alerted. Call 1554 or 112 now.',
@@ -66,7 +58,7 @@ export const BOT_COPY: Record<BotLang, BotCopy> = {
     noAnswer: 'I could not get an answer. In an emergency call 1554 or 112.',
   },
   hi: {
-    menu: '*मुख्य मेन्यू*\n1. 🌊 मौसम\n2. 🧭 बंदरगाह का रास्ता\n3. ⏱️ वापसी टाइमर\n4. 🚨 SOS\n\nSOS बंद करने के लिए SAFE भेजें। भाषा बदलने के लिए "hi" भेजें।',
+    menu: '*मुख्य मेन्यू*\n1. 🌊 मौसम\n2. 🧭 बंदरगाह का रास्ता\n3. 🚨 SOS\n\nSOS बंद करने के लिए SAFE भेजें। भाषा बदलने के लिए "hi" भेजें।',
     weatherTitle: 'समुद्री मौसम',
     swell: 'लहर',
     wind: 'हवा',
@@ -76,10 +68,6 @@ export const BOT_COPY: Record<BotLang, BotCopy> = {
     offline: 'कनेक्शन नहीं: इस फ़ोन का अनुमान।',
     routeTitle: 'नज़दीकी सुरक्षित बंदरगाह',
     openMap: 'Google Maps में खोलें',
-    askHours: 'आप कितने घंटे में लौटेंगे? (1–72)',
-    badHours: 'कृपया 1 से 72 तक घंटे भेजें।',
-    timerSet: '✅ वापसी टाइमर सेट:',
-    timerFailed: '⚠️ टाइमर सेव नहीं हुआ। किसी को अपना वापसी समय बताएं।',
     sosTitle: 'SOS आपातकाल सक्रिय',
     sosLogged: 'घटना दर्ज हुई। Shore Command पर बीकन सक्रिय।',
     sosNotReached: 'किसी संपर्क को अलर्ट नहीं गया। अभी 1554 या 112 पर कॉल करें।',
@@ -92,7 +80,7 @@ export const BOT_COPY: Record<BotLang, BotCopy> = {
     noAnswer: 'जवाब नहीं मिल सका। आपातकाल में 1554 या 112 पर कॉल करें।',
   },
   kn: {
-    menu: '*ಮುಖ್ಯ ಮೆನು*\n1. 🌊 ಹವಾಮಾನ\n2. 🧭 ಬಂದರಿನ ಮಾರ್ಗ\n3. ⏱️ ವಾಪಸಾತಿ ಟೈಮರ್\n4. 🚨 SOS\n\nSOS ಮುಚ್ಚಲು SAFE ಕಳುಹಿಸಿ. ಭಾಷೆ ಬದಲಿಸಲು "hi" ಕಳುಹಿಸಿ.',
+    menu: '*ಮುಖ್ಯ ಮೆನು*\n1. 🌊 ಹವಾಮಾನ\n2. 🧭 ಬಂದರಿನ ಮಾರ್ಗ\n3. 🚨 SOS\n\nSOS ಮುಚ್ಚಲು SAFE ಕಳುಹಿಸಿ. ಭಾಷೆ ಬದಲಿಸಲು "hi" ಕಳುಹಿಸಿ.',
     weatherTitle: 'ಕಡಲ ಹವಾಮಾನ',
     swell: 'ಅಲೆ',
     wind: 'ಗಾಳಿ',
@@ -102,10 +90,6 @@ export const BOT_COPY: Record<BotLang, BotCopy> = {
     offline: 'ಸಂಪರ್ಕವಿಲ್ಲ: ಈ ಫೋನಿನ ಅಂದಾಜು.',
     routeTitle: 'ಹತ್ತಿರದ ಸುರಕ್ಷಿತ ಬಂದರು',
     openMap: 'Google Maps ನಲ್ಲಿ ತೆರೆಯಿರಿ',
-    askHours: 'ಎಷ್ಟು ಗಂಟೆಗಳಲ್ಲಿ ಹಿಂತಿರುಗುವಿರಿ? (1–72)',
-    badHours: 'ದಯವಿಟ್ಟು 1 ರಿಂದ 72 ಗಂಟೆ ಕಳುಹಿಸಿ.',
-    timerSet: '✅ ವಾಪಸಾತಿ ಟೈಮರ್:',
-    timerFailed: '⚠️ ಟೈಮರ್ ಉಳಿಸಲಿಲ್ಲ. ನಿಮ್ಮ ವಾಪಸಾತಿ ಸಮಯವನ್ನು ಯಾರಿಗಾದರೂ ತಿಳಿಸಿ.',
     sosTitle: 'SOS ತುರ್ತು ಸಕ್ರಿಯ',
     sosLogged: 'ಘಟನೆ ದಾಖಲಾಗಿದೆ. Shore Command ನಲ್ಲಿ ಬೀಕನ್ ಸಕ್ರಿಯ.',
     sosNotReached: 'ಯಾವುದೇ ಸಂಪರ್ಕಕ್ಕೆ ಎಚ್ಚರಿಕೆ ಹೋಗಿಲ್ಲ. ಈಗಲೇ 1554 ಅಥವಾ 112 ಗೆ ಕರೆ ಮಾಡಿ.',
@@ -118,7 +102,7 @@ export const BOT_COPY: Record<BotLang, BotCopy> = {
     noAnswer: 'ಉತ್ತರ ಸಿಗಲಿಲ್ಲ. ತುರ್ತಿನಲ್ಲಿ 1554 ಅಥವಾ 112 ಗೆ ಕರೆ ಮಾಡಿ.',
   },
   kok: {
-    menu: '*मुखेल मेनू*\n1. 🌊 हवामान\n2. 🧭 बंदराची वाट\n3. ⏱️ परत येवपाचो टायमर\n4. 🚨 SOS\n\nSOS बंद करपाक SAFE धाडात. भास बदलपाक "hi" धाडात.',
+    menu: '*मुखेल मेनू*\n1. 🌊 हवामान\n2. 🧭 बंदराची वाट\n3. 🚨 SOS\n\nSOS बंद करपाक SAFE धाडात. भास बदलपाक "hi" धाडात.',
     weatherTitle: 'दर्याचें हवामान',
     swell: 'ल्हार',
     wind: 'वारें',
@@ -128,10 +112,6 @@ export const BOT_COPY: Record<BotLang, BotCopy> = {
     offline: 'जोडणी ना: ह्या फोनाचो अदमास.',
     routeTitle: 'लागींचें सुरक्षीत बंदर',
     openMap: 'Google Maps चेर उगडात',
-    askHours: 'तुमी कितल्या वरांनी परत येतले? (1–72)',
-    badHours: 'उपकार करून 1 ते 72 वरां धाडात.',
-    timerSet: '✅ परत येवपाचो टायमर:',
-    timerFailed: '⚠️ टायमर सांबाळूंक ना. तुमचो परत येवपाचो वेळ कोणाकय सांगात.',
     sosTitle: 'SOS आपत्काल सुरू',
     sosLogged: 'घडणूक नोंद जाली. Shore Command चेर बीकन सुरू.',
     sosNotReached: 'खंयच्याच संपर्काक शिटकावणी वचूंक ना. आतांच 1554 वा 112 चेर फोन करात.',
@@ -144,7 +124,7 @@ export const BOT_COPY: Record<BotLang, BotCopy> = {
     noAnswer: 'जाप मेळूंक ना. आपत्कालांत 1554 वा 112 चेर फोन करात.',
   },
   tulu: {
-    menu: '*ಮುಖ್ಯ ಮೆನು*\n1. 🌊 ಹವಾಮಾನ\n2. 🧭 ಬಂದರ್‌ದ ಸಾದಿ\n3. ⏱️ ಪಿರ ಬರ್ಪುನ ಟೈಮರ್\n4. 🚨 SOS\n\nSOS ಮುಚ್ಚ್ಯೆರೆ SAFE ಕಡಪುಡುಲೆ. ಭಾಷೆ ಬದಲ್ ಮಲ್ಪೆರೆ "hi" ಕಡಪುಡುಲೆ.',
+    menu: '*ಮುಖ್ಯ ಮೆನು*\n1. 🌊 ಹವಾಮಾನ\n2. 🧭 ಬಂದರ್‌ದ ಸಾದಿ\n3. 🚨 SOS\n\nSOS ಮುಚ್ಚ್ಯೆರೆ SAFE ಕಡಪುಡುಲೆ. ಭಾಷೆ ಬದಲ್ ಮಲ್ಪೆರೆ "hi" ಕಡಪುಡುಲೆ.',
     weatherTitle: 'ಕಡಲ ಹವಾಮಾನ',
     swell: 'ತೆರೆ',
     wind: 'ಗಾಳಿ',
@@ -154,10 +134,6 @@ export const BOT_COPY: Record<BotLang, BotCopy> = {
     offline: 'ಸಂಪರ್ಕ ಇಜ್ಜಿ: ಈ ಫೋನ್‌ದ ಅಂದಾಜಿ.',
     routeTitle: 'ಕೈತಲ್‌ದ ಸುರಕ್ಷಿತ ಬಂದರ್',
     openMap: 'Google Maps ಡ್ ದೆಪ್ಪುಲೆ',
-    askHours: 'ಏತ್ ಗಂಟೆಡ್ ಪಿರ ಬರ್ಪರ್? (1–72)',
-    badHours: 'ದಯಮಲ್ತ್ 1 ಡ್ದ್ 72 ಗಂಟೆ ಕಡಪುಡುಲೆ.',
-    timerSet: '✅ ಪಿರ ಬರ್ಪುನ ಟೈಮರ್:',
-    timerFailed: '⚠️ ಟೈಮರ್ ಒರಿಯಿಜಿ. ನಿಕ್ಲೆನ ಪಿರ ಬರ್ಪುನ ಪೊರ್ತು ಏರೆಗಾಂಡಲಾ ಪನ್ಲೆ.',
     sosTitle: 'SOS ತುರ್ತು ಸುರು ಆಂಡ್',
     sosLogged: 'ಘಟನೆ ದಾಖಲಾಂಡ್. Shore Command ಡ್ ಬೀಕನ್ ಉಂಡು.',
     sosNotReached: 'ಒವ್ವೇ ಸಂಪರ್ಕೊಗು ಎಚ್ಚರಿಕೆ ಪೋತಿಜಿ. ಇತ್ತೆನೆ 1554 ಅತ್ತಂಡ 112 ಗ್ ಫೋನ್ ಮಲ್ಪುಲೆ.',

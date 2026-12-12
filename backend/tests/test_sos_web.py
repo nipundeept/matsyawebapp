@@ -51,7 +51,7 @@ async def test_sos_with_bad_token_is_not_downgraded_to_guest(async_client: Async
 
 
 @pytest.mark.asyncio
-async def test_whatsapp_simulator_weather_route_and_timer(
+async def test_whatsapp_simulator_weather_and_route_and_rejects_timer(
     app: FastAPI, async_client: AsyncClient
 ) -> None:
     app.include_router(simulate_router)
@@ -61,8 +61,9 @@ async def test_whatsapp_simulator_weather_route_and_timer(
     assert weather.status_code == 200
     assert weather.json()["data"]["zone_status"] == "SAFE"
 
-    for _ in range(2):  # the second call replaces the first trip
-        timer = await async_client.post(
-            "/api/whatsapp/simulate", json={"action": "timer", "hours": 3, **here}
-        )
-        assert timer.status_code == 200
+    route = await async_client.post("/api/whatsapp/simulate", json={"action": "route", **here})
+    assert route.status_code == 200
+    assert "harbour" in route.json()["data"]
+
+    timer = await async_client.post("/api/whatsapp/simulate", json={"action": "timer", **here})
+    assert timer.status_code == 422
