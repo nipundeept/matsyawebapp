@@ -180,11 +180,6 @@ async def test_ngrok_forwarded_signature_and_inbound_whatsapp_login_verification
     )
     monkeypatch.setattr(
         TwilioMessagingService,
-        "is_configured",
-        property(lambda _self: True),
-    )
-    monkeypatch.setattr(
-        TwilioMessagingService,
         "send_whatsapp",
         lambda *_a, **_kw: _async_return("SM_OTP_OK"),
     )
@@ -315,11 +310,6 @@ async def test_webhook_alias_runs_menu_in_background_and_preserves_login_priorit
     assert "പ്രധാന മെനു" in sent_messages[1][1]
 
     # Top priority LOGIN <CODE> must still verify immediately via /webhook alias.
-    monkeypatch.setattr(
-        TwilioMessagingService,
-        "is_configured",
-        property(lambda _self: True),
-    )
     monkeypatch.setattr(
         TwilioMessagingService,
         "send_whatsapp",

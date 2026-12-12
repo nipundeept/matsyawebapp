@@ -286,6 +286,8 @@ class VoiceRagAssistantService:
         """Translate non-English queries to English solely for matching English safety docs."""
         if not _has_non_ascii(query):
             return query
+        if not get_settings().SARVAM_API_KEY:
+            return query
         try:
             src = lang if lang and lang != "en" else "auto"
             translated = await self._sarvam.translate_text(query, src, "en")
