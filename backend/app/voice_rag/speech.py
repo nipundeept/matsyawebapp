@@ -193,9 +193,20 @@ class SpeechPipeline:
             )
         except TypeError:
             return await self._stt_primary.transcribe(processed_bytes, actual_mime, lang_hint)
-        except (SarvamNotConfiguredError, RuntimeError, httpx.HTTPError, Exception) as exc:
-            logger.info("Primary STT unavailable (%s); using fallback.", type(exc).__name__)
+        except SarvamNotConfiguredError:
+            logger.info("Primary STT unconfigured; using offline fallback.")
             return await self._stt_fallback.transcribe(processed_bytes, actual_mime, lang_hint)
+        except (RuntimeError, httpx.HTTPError, Exception) as exc:
+            logger.warning("Primary STT failed (%s: %s); using fallback.", type(exc).__name__, exc)
+            result = await self._stt_fallback.transcribe(processed_bytes, actual_mime, lang_hint)
+            if get_settings().SARVAM_API_KEY and result.provider == "offline_fallback":
+                return TranscriptResult(
+                    text="[voice transcription failed; please speak again or type your question]",
+                    language=result.language,
+                    confidence=result.confidence,
+                    provider=result.provider,
+                )
+            return result
 
     async def synthesize_speech_with_provider(
         self, text: str, lang: str
