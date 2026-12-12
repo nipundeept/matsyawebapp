@@ -34,22 +34,11 @@ env/
 
 # Secrets & local environment files (keep .env.example tracked)
 .env
-.env.*
+.env.local
+.env.*.local
 !.env.example
-!.env.*.example
 *.pem
 *.key
-
-# Android build artifacts & signing secrets
-**/android/build/
-**/android/app/build/
-**/android/.gradle/
-**/android/local.properties
-**/android/app/google-services.json
-*.apk
-*.aab
-*.keystore
-*.jks
 
 # Runtime data, voice audio cache, and satellite/geospatial binaries
 data/audio_cache/

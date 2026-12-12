@@ -54,7 +54,7 @@ def create_app() -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.CORS_ORIGINS,
-        allow_origin_regex=settings.CORS_ORIGIN_REGEX,
+        allow_origin_regex=r"^(https://.*\.vercel\.app|http://(localhost|127\.0\.0\.1):(3000|4173|5173))$",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

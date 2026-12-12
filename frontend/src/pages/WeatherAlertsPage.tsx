@@ -26,12 +26,6 @@ import {
   type SiteRatingOut,
   type SiteStatusResponse,
 } from '../services/api';
-import {
-  formatCachedTimestamp,
-  loadOfflineCache,
-  saveOfflineCache,
-  useOnlineStatus,
-} from '../utils/offlineCache';
 
 function formatSlotWindow(startIso: string, endIso: string): string {
   try {
@@ -48,15 +42,12 @@ function formatSlotWindow(startIso: string, endIso: string): string {
 export const WeatherAlertsPage: React.FC = () => {
   const { lang, t, speakText } = useLanguage();
   const { lat, lon, coastalInfo } = useDemo();
-  const isOnline = useOnlineStatus();
-  const [sites, setSites] = useState<LandingSiteOut[]>(() => loadOfflineCache<LandingSiteOut[]>('sites')?.data ?? []);
-  const [selectedSiteId, setSelectedSiteId] = useState<string>(() => loadOfflineCache<LandingSiteOut[]>('sites')?.data?.[0]?.id ?? '');
+  const [sites, setSites] = useState<LandingSiteOut[]>([]);
+  const [selectedSiteId, setSelectedSiteId] = useState<string>('');
   const [statusData, setStatusData] = useState<SiteStatusResponse | null>(null);
   const [forecasts, setForecasts] = useState<ForecastSlotOut[]>([]);
   const [rating, setRating] = useState<SiteRatingOut | null>(null);
   const [cyclones, setCyclones] = useState<CycloneOut[]>([]);
-  const [usingCached, setUsingCached] = useState(false);
-  const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -65,43 +56,17 @@ export const WeatherAlertsPage: React.FC = () => {
     async function loadInitial() {
       setLoading(true);
       setErrorMsg(null);
-      if (!isOnline) {
-        const cachedSites = loadOfflineCache<LandingSiteOut[]>('sites');
-        const cachedCyclones = loadOfflineCache<CycloneOut[]>('cyclones');
-        if (!cancelled) {
-          if (cachedSites?.data?.length) {
-            setSites(cachedSites.data);
-            setSelectedSiteId((curr) => curr || cachedSites.data[0].id);
-          }
-          if (cachedCyclones?.data) setCyclones(cachedCyclones.data);
-          setUsingCached(true);
-          setLoading(false);
-        }
-        return;
-      }
       try {
         const loadedSites = await fetchLandingSites({ lat, lon });
         if (cancelled) return;
         setSites(loadedSites);
-        saveOfflineCache('sites', loadedSites);
         if (loadedSites.length > 0) {
           setSelectedSiteId(loadedSites[0].id);
         }
         const activeCyclones = await fetchCyclones().catch(() => []);
-        if (!cancelled) {
-          setCyclones(activeCyclones);
-          saveOfflineCache('cyclones', activeCyclones);
-        }
+        if (!cancelled) setCyclones(activeCyclones);
       } catch (err) {
-        if (!cancelled) {
-          const cachedSites = loadOfflineCache<LandingSiteOut[]>('sites');
-          if (cachedSites?.data?.length) {
-            setSites(cachedSites.data);
-            setSelectedSiteId((curr) => curr || cachedSites.data[0].id);
-            setUsingCached(true);
-          }
-          setErrorMsg(extractApiError(err));
-        }
+        if (!cancelled) setErrorMsg(extractApiError(err));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -110,27 +75,13 @@ export const WeatherAlertsPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [lat, lon, isOnline]);
+  }, [lat, lon]);
 
   useEffect(() => {
     if (!selectedSiteId) return;
     let cancelled = false;
     async function loadSiteWeather() {
       setLoading(true);
-      if (!isOnline) {
-        const cachedStatus = loadOfflineCache<SiteStatusResponse>(`site_status_${selectedSiteId}_${lang}`);
-        const cachedFc = loadOfflineCache<ForecastSlotOut[]>(`site_forecasts_${selectedSiteId}`);
-        const cachedRt = loadOfflineCache<SiteRatingOut>(`site_rating_${selectedSiteId}_${lang}`);
-        if (!cancelled) {
-          setStatusData(cachedStatus?.data ?? null);
-          setForecasts(cachedFc?.data ?? []);
-          setRating(cachedRt?.data ?? null);
-          setUsingCached(true);
-          setCachedAt(cachedStatus?.cachedAt ?? cachedFc?.cachedAt ?? null);
-          setLoading(false);
-        }
-        return;
-      }
       try {
         const [st, fc, rt] = await Promise.all([
           fetchSiteStatus(selectedSiteId, lang),
@@ -141,23 +92,8 @@ export const WeatherAlertsPage: React.FC = () => {
         setStatusData(st);
         setForecasts(fc);
         setRating(rt);
-        setUsingCached(false);
-        setCachedAt(st.last_updated);
-        saveOfflineCache(`site_status_${selectedSiteId}_${lang}`, st);
-        saveOfflineCache(`site_forecasts_${selectedSiteId}`, fc);
-        if (rt) saveOfflineCache(`site_rating_${selectedSiteId}_${lang}`, rt);
       } catch (err) {
-        if (!cancelled) {
-          const cachedStatus = loadOfflineCache<SiteStatusResponse>(`site_status_${selectedSiteId}_${lang}`);
-          const cachedFc = loadOfflineCache<ForecastSlotOut[]>(`site_forecasts_${selectedSiteId}`);
-          if (cachedStatus?.data || cachedFc?.data) {
-            setStatusData(cachedStatus?.data ?? null);
-            setForecasts(cachedFc?.data ?? []);
-            setUsingCached(true);
-            setCachedAt(cachedStatus?.cachedAt ?? cachedFc?.cachedAt ?? null);
-          }
-          setErrorMsg(extractApiError(err));
-        }
+        if (!cancelled) setErrorMsg(extractApiError(err));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -166,7 +102,7 @@ export const WeatherAlertsPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedSiteId, lang, isOnline]);
+  }, [selectedSiteId, lang]);
 
   const latestForecast = forecasts[0];
   const fallbackWaveNum = coastalInfo?.swell_height_m ?? 1.4;
@@ -188,7 +124,9 @@ export const WeatherAlertsPage: React.FC = () => {
   const riskLevel =
     coastalInfo?.zone_status === 'DANGER'
       ? 'NO_GO'
-      : rawRisk ?? 'NO_DATA';
+      : rawRisk && rawRisk !== 'NO_DATA'
+        ? rawRisk
+        : 'CAUTION';
   const siteTitle = statusData?.site?.name ?? coastalInfo?.nearest_harbour_name ?? 'Malpe Harbor';
   const advisoryHeadline =
     coastalInfo?.advisory_summary ||
@@ -264,20 +202,9 @@ export const WeatherAlertsPage: React.FC = () => {
         </div>
       </div>
 
-      {(usingCached || errorMsg) && (
-        <div
-          role="status"
-          className="p-3 rounded-lg bg-caution-container text-on-caution-container border border-amber-caution text-body-md font-semibold flex flex-wrap items-center justify-between gap-2"
-        >
-          <span>
-            {usingCached
-              ? `Offline / Cached Advisory — Last updated: ${formatCachedTimestamp(statusData?.last_updated ?? cachedAt)}`
-              : errorMsg}
-            {statusData?.current_status?.source ? ` · Source: ${statusData.current_status.source}` : ''}
-          </span>
-          <span className="text-xs font-bold">
-            {statusData?.disclaimer ?? 'Follow official warnings.'}
-          </span>
+      {errorMsg && (
+        <div className="p-3 rounded-lg bg-caution-container text-on-caution-container border border-amber-caution text-body-md font-semibold">
+          {errorMsg}
         </div>
       )}
 

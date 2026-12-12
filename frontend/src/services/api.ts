@@ -1,21 +1,8 @@
 import axios, { AxiosError } from 'axios';
-import { Capacitor } from '@capacitor/core';
-import { Geolocation } from '@capacitor/geolocation';
 import type { AppLanguage, BackendStrictLanguage } from '../context/translations';
-import { getStorageItem, removeStorageItem, setStorageItem } from '../utils/storage';
-
-const rawApiBaseUrl = import.meta.env.VITE_API_BASE_URL;
-const trimmedBaseUrl =
-  rawApiBaseUrl !== undefined ? rawApiBaseUrl.toString().trim().replace(/\/+$/, '') : '';
 
 export const API_BASE_URL =
-  rawApiBaseUrl !== undefined && (trimmedBaseUrl !== '' || !Capacitor.isNativePlatform())
-    ? trimmedBaseUrl
-    : Capacitor.isNativePlatform()
-      ? 'http://10.0.2.2:8000'
-      : import.meta.env.DEV
-        ? ''
-        : 'http://localhost:8000';
+  import.meta.env.VITE_API_BASE_URL?.toString().replace(/\/+$/, '') || 'http://localhost:8000';
 
 export const ACCESS_TOKEN_KEY = 'matsya_access_token';
 export const REFRESH_TOKEN_KEY = 'matsya_refresh_token';
@@ -49,7 +36,8 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-  const token = getStorageItem(ACCESS_TOKEN_KEY);
+  const token =
+    typeof window !== 'undefined' ? window.localStorage.getItem(ACCESS_TOKEN_KEY) : null;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -71,10 +59,7 @@ export function extractApiError(err: unknown): string {
       return 'Request timed out waiting for the coastal voice assistant. Please try again.';
     }
     if (axErr.code === 'ERR_NETWORK') {
-      return (
-        'Backend API unreachable at ' +
-        (API_BASE_URL || (typeof window !== 'undefined' ? window.location.origin : 'local backend'))
-      );
+      return 'Backend API unreachable at ' + API_BASE_URL;
     }
     return axErr.message;
   }
@@ -85,19 +70,21 @@ export function extractApiError(err: unknown): string {
 }
 
 export function getAuthToken(): string | null {
-  return getStorageItem(ACCESS_TOKEN_KEY);
+  return typeof window !== 'undefined' ? window.localStorage.getItem(ACCESS_TOKEN_KEY) : null;
 }
 
 export function saveAuthTokens(accessToken: string, refreshToken?: string | null): void {
-  setStorageItem(ACCESS_TOKEN_KEY, accessToken);
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   if (refreshToken) {
-    setStorageItem(REFRESH_TOKEN_KEY, refreshToken);
+    window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
   }
 }
 
 export function clearAuthTokens(): void {
-  removeStorageItem(ACCESS_TOKEN_KEY);
-  removeStorageItem(REFRESH_TOKEN_KEY);
+  if (typeof window === 'undefined') return;
+  window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
 }
 
 // --- Backend DTO Interfaces matching FastAPI Pydantic schemas ---
@@ -143,18 +130,6 @@ export interface SiteStatusResponse {
   site: LandingSiteOut;
   current_status: StatusSlotOut;
   slots_3day: StatusSlotOut[];
-  last_updated: string;
-  disclaimer: string;
-}
-
-export interface CompactSiteSummaryOut {
-  site_code: string;
-  site_name: string;
-  risk_level: RiskLevel;
-  short_reason: string;
-  rating?: 'Calm' | 'Moderate' | 'Rough' | null;
-  source: string;
-  is_official: boolean;
   last_updated: string;
   disclaimer: string;
 }
@@ -373,27 +348,6 @@ export async function fetchSiteStatus(
     params: { lang: toBackendStrictLang(lang) },
   });
   return data;
-}
-
-export async function fetchSiteSummary(
-  siteId: string,
-  lang: AppLanguage,
-  etag?: string | null,
-): Promise<{ summary: CompactSiteSummaryOut | null; etag: string | null; notModified: boolean }> {
-  const headers: Record<string, string> = {};
-  if (etag) {
-    headers['If-None-Match'] = etag;
-  }
-  const resp = await apiClient.get<CompactSiteSummaryOut>(`/api/v1/sites/${siteId}/summary`, {
-    params: { lang: toBackendStrictLang(lang) },
-    headers,
-    validateStatus: (status) => (status >= 200 && status < 300) || status === 304,
-  });
-  const nextEtag = (resp.headers?.etag as string | undefined) ?? etag ?? null;
-  if (resp.status === 304) {
-    return { summary: null, etag: nextEtag, notModified: true };
-  }
-  return { summary: resp.data, etag: nextEtag, notModified: false };
 }
 
 export async function fetchSiteForecasts(siteId: string): Promise<ForecastSlotOut[]> {
@@ -762,38 +716,9 @@ export async function searchFishAggregation(payload: {
   return data;
 }
 
-export async function getBrowserPosition(): Promise<GeoPositionState> {
-  if (Capacitor.isNativePlatform()) {
-    try {
-      let perm = await Geolocation.checkPermissions();
-      if (perm.location !== 'granted' && perm.coarseLocation !== 'granted') {
-        perm = await Geolocation.requestPermissions();
-      }
-      if (perm.location === 'granted' || perm.coarseLocation === 'granted') {
-        const pos = await Geolocation.getCurrentPosition({
-          enableHighAccuracy: true,
-          timeout: 6000,
-          maximumAge: 60000,
-        });
-        return {
-          lat: Number(pos.coords.latitude.toFixed(5)),
-          lon: Number(pos.coords.longitude.toFixed(5)),
-          accuracyM: Math.round(pos.coords.accuracy),
-          headingDeg: pos.coords.heading ?? null,
-          speedKnots:
-            pos.coords.speed !== null && pos.coords.speed !== undefined && !Number.isNaN(pos.coords.speed)
-              ? Number((pos.coords.speed * 1.94384).toFixed(1))
-              : null,
-          source: 'browser',
-        };
-      }
-    } catch {
-      // Fall through to web geolocation / default coastal coords
-    }
-  }
-
+export function getBrowserPosition(): Promise<GeoPositionState> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
-    return { ...DEFAULT_COASTAL_COORDS };
+    return Promise.resolve({ ...DEFAULT_COASTAL_COORDS });
   }
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
