@@ -21,7 +21,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SUPPORTED_LANGUAGES, type AppLanguage } from '../context/translations';
-import { isDemoMode, setDemoMode } from '../context/demoMode';
+import { openExternalUrl } from '../utils/externalLinks';
+import { useOnlineStatus } from '../utils/offlineCache';
 import {
   clearAuthTokens,
   devVerifyWhatsappLogin,
@@ -62,17 +63,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [sendingCode, setSendingCode] = useState(false);
   const [devPhone, setDevPhone] = useState('+918867767385');
   const [devVerifying, setDevVerifying] = useState(false);
-  const logoTaps = useRef<number[]>([]);
-
-  // Hidden switch for the Android app (no URL bar): tap the logo 5 times within 3 seconds.
-  const handleLogoTap = () => {
-    const now = Date.now();
-    logoTaps.current = [...logoTaps.current.filter((ts) => now - ts < 3000), now];
-    if (logoTaps.current.length >= 5) {
-      logoTaps.current = [];
-      setDemoMode(!isDemoMode());
-    }
-  };
+  const isOnline = useOnlineStatus();
 
   useEffect(() => {
     setIsLoggedIn(isAuthenticated);
@@ -185,7 +176,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   return (
     <div className="min-h-screen flex flex-col bg-background text-on-background">
       {/* Shared Top Bar */}
-      <header className="sticky top-0 z-40 bg-primary text-on-primary shadow-md px-gutter-md py-3">
+      <header className="sticky top-0 z-40 bg-primary text-on-primary shadow-md px-gutter-md py-3 safe-area-top">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -475,14 +466,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 <p className="text-display-lg font-extrabold tracking-widest tabular-nums">
                   {loginSession.code}
                 </p>
-                <a
-                  href={loginSession.whatsapp_deep_link}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() => void openExternalUrl(loginSession.whatsapp_deep_link)}
                   className="inline-flex items-center justify-center w-full min-h-[48px] px-4 py-2 rounded-md bg-safe text-on-safe font-label font-bold"
                 >
                   Open WhatsApp
-                </a>
+                </button>
 
                 <details className="pt-3 border-t border-outline-variant">
                   <summary className="text-label-sm font-bold text-secondary cursor-pointer select-none">
@@ -537,6 +527,15 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {!isOnline && (
+        <div
+          role="status"
+          className="bg-amber-100 border-b border-amber-400 text-amber-950 px-gutter-md py-2 text-xs sm:text-sm font-bold text-center"
+        >
+          Offline mode — showing last saved sea advisories when available. For emergencies call 1554.
         </div>
       )}
 
@@ -606,7 +605,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         <Link
           to="/voice-guide"
           aria-label={t.voicePill}
-          className="hidden md:flex fixed bottom-5 right-5 z-30 items-center gap-2.5 bg-primary text-on-primary px-5 py-3.5 rounded-full shadow-xl border-2 border-white hover:bg-slate-800 active:scale-95 transition min-h-[56px]"
+          style={{ bottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+          className="fixed bottom-5 right-5 z-30 flex items-center gap-2.5 bg-primary text-on-primary px-5 py-3.5 rounded-full shadow-xl border-2 border-white hover:bg-slate-800 active:scale-95 transition min-h-[56px]"
         >
           <Mic className="w-6 h-6 text-primary-container" aria-hidden="true" />
           <span className="font-label text-label-lg font-bold">{t.voicePill}</span>

@@ -40,25 +40,14 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 const USER_CACHE_KEY = 'matsya_user_profile';
 
 function readCachedUser(): UserProfileOut | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(USER_CACHE_KEY);
-    return raw ? (JSON.parse(raw) as UserProfileOut) : null;
-  } catch {
-    return null;
-  }
+  return getStorageJson<UserProfileOut>(USER_CACHE_KEY);
 }
 
 function writeCachedUser(user: UserProfileOut | null): void {
-  if (typeof window === 'undefined') return;
-  try {
-    if (user) {
-      window.localStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
-    } else {
-      window.localStorage.removeItem(USER_CACHE_KEY);
-    }
-  } catch {
-    // Ignore storage errors
+  if (user) {
+    setStorageJson(USER_CACHE_KEY, user);
+  } else {
+    removeStorageItem(USER_CACHE_KEY);
   }
 }
 

@@ -49,6 +49,16 @@ npm run dev
 
 *(Alternatively, run `docker compose up -d --build` to launch `db` on `:5432` and `backend` on `:8000`.)*
 
+### 3b. Android App (Capacitor)
+The React web app in `frontend/` is packaged as an Android app (`com.matsya.coastalsafety`) using Capacitor in `frontend/android/`.
+```bash
+cd frontend
+cp .env.android.example .env.android
+npm run android:sync:dev   # builds dist/ with --mode android and syncs frontend/android/
+npm run android:open       # opens Android Studio
+```
+See [`docs/ANDROID_SETUP.md`](docs/ANDROID_SETUP.md) for JDK/Android SDK installation, emulator/device API URL setup, Firebase `google-services.json`, and debug/release APK builds.
+
 ### 4. Verification Commands
 ```bash
 # Backend lint & tests

@@ -66,3 +66,33 @@ async def test_admin_endpoint_requires_api_key(
     )
     assert ok_resp.status_code == 200
     assert ok_resp.json()["status"] == "ok"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://localhost:5173",
+        "https://localhost",
+        "capacitor://localhost",
+        "http://localhost",
+    ],
+)
+async def test_cors_allows_web_and_capacitor_origins(origin: str) -> None:
+    """Verify CORS allows both web dev origins and Capacitor mobile app origins."""
+    import httpx
+
+    from app.main import create_app
+
+    full_app = create_app()
+    transport = httpx.ASGITransport(app=full_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        resp = await client.options(
+            "/health",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+    assert resp.status_code == 200
+    assert resp.headers.get("access-control-allow-origin") == origin

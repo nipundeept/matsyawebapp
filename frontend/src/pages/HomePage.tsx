@@ -22,18 +22,30 @@ import {
   fetchFishingZones,
   fetchLandingSites,
   fetchSiteStatus,
+  fetchSiteSummary,
+  type CompactSiteSummaryOut,
   type FishZoneOut,
   type LandingSiteOut,
   type SiteStatusResponse,
 } from '../services/api';
+import {
+  formatCachedTimestamp,
+  loadOfflineCache,
+  saveOfflineCache,
+  useOnlineStatus,
+} from '../utils/offlineCache';
 
 export const HomePage: React.FC = () => {
   const { lang, bilingual, toggleBilingual, t } = useLanguage();
   const { lat, lon, coastalInfo } = useDemo();
-  const [sites, setSites] = useState<LandingSiteOut[]>([]);
+  const isOnline = useOnlineStatus();
+  const [sites, setSites] = useState<LandingSiteOut[]>(() => loadOfflineCache<LandingSiteOut[]>('sites')?.data ?? []);
   const [siteStatus, setSiteStatus] = useState<SiteStatusResponse | null>(null);
+  const [siteSummary, setSiteSummary] = useState<CompactSiteSummaryOut | null>(null);
   const [fishingZones, setFishingZones] = useState<FishZoneOut[]>([]);
   const [loading, setLoading] = useState(true);
+  const [usingCached, setUsingCached] = useState(false);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,6 +53,23 @@ export const HomePage: React.FC = () => {
     async function load() {
       setLoading(true);
       setErrorMsg(null);
+
+      const cachedSites = loadOfflineCache<LandingSiteOut[]>('sites');
+      if (!isOnline && cachedSites?.data?.length) {
+        const siteId = cachedSites.data[0].id;
+        const cachedStatus = loadOfflineCache<SiteStatusResponse>(`site_status_${siteId}_${lang}`);
+        const cachedSum = loadOfflineCache<CompactSiteSummaryOut>(`site_summary_${siteId}_${lang}`);
+        if (!cancelled) {
+          setSites(cachedSites.data);
+          setSiteStatus(cachedStatus?.data ?? null);
+          setSiteSummary(cachedSum?.data ?? null);
+          setUsingCached(true);
+          setCachedAt(cachedStatus?.cachedAt ?? cachedSum?.cachedAt ?? cachedSites.cachedAt);
+          setLoading(false);
+        }
+        return;
+      }
+
       try {
         const [loadedSites, loadedZones] = await Promise.all([
           fetchLandingSites({ lat, lon }),
@@ -49,13 +78,43 @@ export const HomePage: React.FC = () => {
         if (cancelled) return;
         setSites(loadedSites);
         setFishingZones(loadedZones);
+        saveOfflineCache('sites', loadedSites);
 
         if (loadedSites.length > 0) {
-          const status = await fetchSiteStatus(loadedSites[0].id, lang);
-          if (!cancelled) setSiteStatus(status);
+          const siteId = loadedSites[0].id;
+          const prevSum = loadOfflineCache<CompactSiteSummaryOut>(`site_summary_${siteId}_${lang}`);
+          const [status, sumRes] = await Promise.all([
+            fetchSiteStatus(siteId, lang),
+            fetchSiteSummary(siteId, lang, prevSum?.etag).catch(() => null),
+          ]);
+          if (!cancelled) {
+            setSiteStatus(status);
+            saveOfflineCache(`site_status_${siteId}_${lang}`, status);
+            if (sumRes?.summary) {
+              setSiteSummary(sumRes.summary);
+              saveOfflineCache(`site_summary_${siteId}_${lang}`, sumRes.summary, sumRes.etag);
+            } else if (sumRes?.notModified && prevSum?.data) {
+              setSiteSummary(prevSum.data);
+            }
+            setUsingCached(false);
+            setCachedAt(status.last_updated);
+          }
         }
       } catch (err) {
-        if (!cancelled) setErrorMsg(extractApiError(err));
+        if (!cancelled) {
+          const fallbackSites = loadOfflineCache<LandingSiteOut[]>('sites');
+          if (fallbackSites?.data?.length) {
+            const siteId = fallbackSites.data[0].id;
+            const fallbackStatus = loadOfflineCache<SiteStatusResponse>(`site_status_${siteId}_${lang}`);
+            const fallbackSum = loadOfflineCache<CompactSiteSummaryOut>(`site_summary_${siteId}_${lang}`);
+            setSites(fallbackSites.data);
+            setSiteStatus(fallbackStatus?.data ?? null);
+            setSiteSummary(fallbackSum?.data ?? null);
+            setUsingCached(true);
+            setCachedAt(fallbackStatus?.cachedAt ?? fallbackSum?.cachedAt ?? fallbackSites.cachedAt);
+          }
+          setErrorMsg(extractApiError(err));
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -64,7 +123,7 @@ export const HomePage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [lang, lat, lon]);
+  }, [lang, lat, lon, isOnline]);
 
   const primarySite = sites[0];
   const zoneStatus = coastalInfo?.zone_status;
@@ -73,7 +132,7 @@ export const HomePage: React.FC = () => {
       ? 'NO_GO'
       : zoneStatus === 'CAUTION'
         ? 'CAUTION'
-        : siteStatus?.current_status?.risk_level;
+        : siteStatus?.current_status?.risk_level ?? siteSummary?.risk_level;
 
   // Reasons are backend-localized text; the zone advisory (also from the backend) leads when a hazard is active.
   const heroReasons = [
@@ -300,10 +359,22 @@ export const HomePage: React.FC = () => {
       {errorMsg && (
         <div
           role="status"
-          className="flex items-center gap-3 p-3.5 rounded-lg bg-caution-container text-on-caution-container border border-amber-caution text-body-md font-semibold"
+          className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-lg bg-caution-container text-on-caution-container border border-amber-caution text-body-md font-semibold"
         >
-          <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
-          <span>{errorMsg} — showing offline coastal defaults.</span>
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span>
+              {usingCached
+                ? `Last updated: ${formatCachedTimestamp(siteStatus?.last_updated ?? siteSummary?.last_updated ?? cachedAt)}`
+                : errorMsg}
+              {siteStatus?.current_status?.source || siteSummary?.source
+                ? ` · Source: ${siteStatus?.current_status?.source ?? siteSummary?.source}`
+                : ''}
+            </span>
+          </div>
+          <span className="text-xs font-bold">
+            {siteStatus?.disclaimer ?? siteSummary?.disclaimer ?? 'Follow official warnings.'}
+          </span>
         </div>
       )}
 
