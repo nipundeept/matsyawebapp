@@ -27,7 +27,14 @@ export function toBackendStrictLang(lang: AppLanguage): BackendStrictLanguage {
   if (lang === 'kn' || lang === 'hi' || lang === 'en') {
     return lang;
   }
+  if (lang === 'kok') return 'hi';
+  if (lang === 'tulu') return 'kn';
   return 'en';
+}
+
+/** The assistant also handles ml/ta; Konkani and Tulu use their nearest supported language. */
+export function toAssistantLang(lang: AppLanguage): AppLanguage {
+  return lang === 'kok' ? 'hi' : lang === 'tulu' ? 'kn' : lang;
 }
 
 export const apiClient = axios.create({
@@ -491,7 +498,7 @@ export async function askAssistantText(payload: {
     '/api/v1/assistant/chat',
     {
       query: payload.query,
-      language: payload.language,
+      language: toAssistantLang(payload.language),
       site_id: payload.site_id ?? null,
       session_id: payload.session_id ?? null,
       lat: payload.lat ?? null,
@@ -523,7 +530,7 @@ export async function askAssistantVoice(payload: {
           ? 'ogg'
           : 'webm';
   formData.append('file', payload.audioBlob, payload.filename || `voice-query.${ext}`);
-  if (payload.langHint) formData.append('lang_hint', payload.langHint);
+  if (payload.langHint) formData.append('lang_hint', toAssistantLang(payload.langHint));
   if (payload.siteId) formData.append('site_id', payload.siteId);
   if (payload.sessionId) formData.append('session_id', payload.sessionId);
   if (payload.lat !== undefined && payload.lat !== null) formData.append('lat', String(payload.lat));
@@ -545,7 +552,7 @@ export async function synthesizeAssistantSpeech(
     '/api/v1/assistant/tts',
     {
       text: text.slice(0, 4000),
-      language: lang,
+      language: toAssistantLang(lang),
     },
     { timeout: 60000 },
   );
