@@ -44,6 +44,24 @@ export interface TranslationBundle {
   logoutBtn: string;
   loggedInBadge: string;
 
+  // Mobile tab bar + home status hero
+  tabHome: string;
+  tabMap: string;
+  tabVoice: string;
+  tabWeather: string;
+  tabSos: string;
+  statusHeading: string;
+  statusGo: string;
+  statusCaution: string;
+  statusNoGo: string;
+  statusNoData: string;
+  statusOfficial: string;
+  statusUnofficial: string;
+  statusUpdated: string;
+  statusSource: string;
+  statusNextSlots: string;
+  statusNoDataHint: string;
+
   // Home launcher
   heroTitle: string;
   heroSub: string;
@@ -249,6 +267,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     loginBtn: 'WhatsApp Sign-In',
     logoutBtn: 'Sign Out',
     loggedInBadge: 'Verified Fisher',
+    tabHome: 'Home',
+    tabMap: 'Map',
+    tabVoice: 'Voice',
+    tabWeather: 'Weather',
+    tabSos: 'SOS',
+    statusHeading: 'Today’s sea status',
+    statusGo: 'GO',
+    statusCaution: 'CAUTION',
+    statusNoGo: 'NO GO',
+    statusNoData: 'NO DATA',
+    statusOfficial: 'Official',
+    statusUnofficial: 'Not official',
+    statusUpdated: 'Last updated',
+    statusSource: 'Source',
+    statusNextSlots: 'Next time slots',
+    statusNoDataHint: 'No reliable forecast right now. Do not rely on this app alone to go to sea. Follow official warnings.',
 
     heroTitle: 'Matsya Coastal Safety',
     heroSub: 'Tap a large card below or talk to your voice assistant anytime.',
@@ -444,6 +478,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     loginBtn: 'व्हाट्सएप लॉगिन',
     logoutBtn: 'लॉगआउट',
     loggedInBadge: 'सत्यापित मछुआरा',
+    tabHome: 'होम',
+    tabMap: 'नक्शा',
+    tabVoice: 'आवाज़',
+    tabWeather: 'मौसम',
+    tabSos: 'SOS',
+    statusHeading: 'आज समुद्र की स्थिति',
+    statusGo: 'जा सकते हैं',
+    statusCaution: 'सावधानी',
+    statusNoGo: 'न जाएं',
+    statusNoData: 'डेटा नहीं',
+    statusOfficial: 'आधिकारिक',
+    statusUnofficial: 'गैर-आधिकारिक',
+    statusUpdated: 'अंतिम अपडेट',
+    statusSource: 'स्रोत',
+    statusNextSlots: 'अगले समय स्लॉट',
+    statusNoDataHint: 'अभी भरोसेमंद पूर्वानुमान उपलब्ध नहीं है। केवल इस ऐप के भरोसे समुद्र में न जाएं। आधिकारिक चेतावनियों का पालन करें।',
 
     heroTitle: 'मत्स्य तटीय सुरक्षा',
     heroSub: 'नीचे दिए बड़े कार्ड दबाएं या आवाज़ सहायक से बात करें।',
@@ -639,6 +689,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     loginBtn: 'WhatsApp ಲಾಗಿನ್',
     logoutBtn: 'ಲಾಗ್ ಔಟ್',
     loggedInBadge: 'ದೃಢೀಕೃತ ಮೀನುಗಾರ',
+    tabHome: 'ಮುಖಪುಟ',
+    tabMap: 'ನಕ್ಷೆ',
+    tabVoice: 'ಧ್ವನಿ',
+    tabWeather: 'ಹವಾಮಾನ',
+    tabSos: 'SOS',
+    statusHeading: 'ಇಂದಿನ ಸಮುದ್ರ ಸ್ಥಿತಿ',
+    statusGo: 'ಹೋಗಬಹುದು',
+    statusCaution: 'ಎಚ್ಚರಿಕೆ',
+    statusNoGo: 'ಹೋಗಬೇಡಿ',
+    statusNoData: 'ಮಾಹಿತಿ ಇಲ್ಲ',
+    statusOfficial: 'ಅಧಿಕೃತ',
+    statusUnofficial: 'ಅನಧಿಕೃತ',
+    statusUpdated: 'ಕೊನೆಯ ಅಪ್‌ಡೇಟ್',
+    statusSource: 'ಮೂಲ',
+    statusNextSlots: 'ಮುಂದಿನ ಸಮಯಗಳು',
+    statusNoDataHint: 'ಈಗ ನಂಬಲರ್ಹ ಮುನ್ಸೂಚನೆ ಇಲ್ಲ. ಈ ಆ್ಯಪ್ ಮೇಲೆ ಮಾತ್ರ ಅವಲಂಬಿಸಿ ಸಮುದ್ರಕ್ಕೆ ಹೋಗಬೇಡಿ. ಅಧಿಕೃತ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಪಾಲಿಸಿ.',
 
     heroTitle: 'ಮತ್ಸ್ಯ ಕಡಲ ಸುರಕ್ಷತೆ',
     heroSub: 'ದೊಡ್ಡ ಕಾರ್ಡ್ ಒತ್ತಿ ಅಥವಾ ಧ್ವನಿ ಸಹಾಯಕನೊಂದಿಗೆ ಮಾತನಾಡಿ.',
@@ -834,6 +900,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     loginBtn: 'WhatsApp ലോഗിൻ',
     logoutBtn: 'ലോഗൗട്ട്',
     loggedInBadge: 'സാധൂകരിച്ച മത്സ്യത്തൊഴിലാളി',
+    tabHome: 'ഹോം',
+    tabMap: 'ഭൂപടം',
+    tabVoice: 'ശബ്ദം',
+    tabWeather: 'കാലാവസ്ഥ',
+    tabSos: 'SOS',
+    statusHeading: 'ഇന്നത്തെ കടൽ നില',
+    statusGo: 'പോകാം',
+    statusCaution: 'ജാഗ്രത',
+    statusNoGo: 'പോകരുത്',
+    statusNoData: 'വിവരമില്ല',
+    statusOfficial: 'ഔദ്യോഗികം',
+    statusUnofficial: 'അനൗദ്യോഗികം',
+    statusUpdated: 'അവസാനം പുതുക്കിയത്',
+    statusSource: 'ഉറവിടം',
+    statusNextSlots: 'അടുത്ത സമയങ്ങൾ',
+    statusNoDataHint: 'ഇപ്പോൾ വിശ്വസനീയമായ പ്രവചനം ലഭ്യമല്ല. ഈ ആപ്പിനെ മാത്രം ആശ്രയിച്ച് കടലിൽ പോകരുത്. ഔദ്യോഗിക മുന്നറിയിപ്പുകൾ പാലിക്കുക.',
 
     heroTitle: 'മത്സ്യ തീരദേശ സുരക്ഷ',
     heroSub: 'വലിയ കാർഡ് അമർത്തുക അല്ലെങ്കിൽ ശബ്ദ സഹായിയോട് സംസാരിക്കുക.',
@@ -1029,6 +1111,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     loginBtn: 'WhatsApp உள்நுழைவு',
     logoutBtn: 'வெளியேறு',
     loggedInBadge: 'சரிபார்க்கப்பட்ட மீனவர்',
+    tabHome: 'முகப்பு',
+    tabMap: 'வரைபடம்',
+    tabVoice: 'குரல்',
+    tabWeather: 'வானிலை',
+    tabSos: 'SOS',
+    statusHeading: 'இன்றைய கடல் நிலை',
+    statusGo: 'செல்லலாம்',
+    statusCaution: 'எச்சரிக்கை',
+    statusNoGo: 'செல்ல வேண்டாம்',
+    statusNoData: 'தகவல் இல்லை',
+    statusOfficial: 'அதிகாரப்பூர்வம்',
+    statusUnofficial: 'அதிகாரப்பூர்வமற்றது',
+    statusUpdated: 'கடைசியாக புதுப்பிக்கப்பட்டது',
+    statusSource: 'ஆதாரம்',
+    statusNextSlots: 'அடுத்த நேரங்கள்',
+    statusNoDataHint: 'நம்பகமான முன்னறிவிப்பு இப்போது இல்லை. இந்த செயலியை மட்டும் நம்பி கடலுக்கு செல்ல வேண்டாம். அதிகாரப்பூர்வ எச்சரிக்கைகளை பின்பற்றவும்.',
 
     heroTitle: 'மத்ஸ்யா கடல் பாதுகாப்பு',
     heroSub: 'பெரிய கார்டை தட்டவும் அல்லது குரல் உதவியாளரிடம் பேசவும்.',

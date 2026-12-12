@@ -16,6 +16,7 @@ import {
 import { useDemo } from '../context/DemoContext';
 import { useLanguage } from '../context/LanguageContext';
 import { DemoSimulationPanel } from '../components/DemoSimulationPanel';
+import { StatusHero } from '../components/StatusHero';
 import {
   extractApiError,
   fetchFishingZones,
@@ -132,6 +133,14 @@ export const HomePage: React.FC = () => {
       : zoneStatus === 'CAUTION'
         ? 'CAUTION'
         : siteStatus?.current_status?.risk_level ?? siteSummary?.risk_level;
+
+  // Reasons are backend-localized text; the zone advisory (also from the backend) leads when a hazard is active.
+  const heroReasons = [
+    ...(zoneStatus === 'DANGER' || zoneStatus === 'CAUTION'
+      ? [coastalInfo?.advisory_summary ?? '']
+      : []),
+    ...(siteStatus?.current_status?.reasons_localized ?? []),
+  ].filter((reason) => reason.trim().length > 0);
 
   const vesselRiskBadge = (() => {
     if (currentRisk === 'NO_GO' || zoneStatus === 'DANGER') {
@@ -335,7 +344,19 @@ export const HomePage: React.FC = () => {
         </button>
       </div>
 
-      {(usingCached || errorMsg) && (
+      <StatusHero
+        risk={currentRisk}
+        loading={loading}
+        siteName={primarySite?.name}
+        reasons={heroReasons}
+        isOfficial={siteStatus?.current_status?.is_official}
+        source={siteStatus?.current_status?.source}
+        lastUpdated={siteStatus?.current_status?.last_updated ?? siteStatus?.last_updated}
+        disclaimer={siteStatus?.current_status?.disclaimer ?? siteStatus?.disclaimer}
+        slots={siteStatus?.slots_3day}
+      />
+
+      {errorMsg && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-lg bg-caution-container text-on-caution-container border border-amber-caution text-body-md font-semibold"
@@ -369,7 +390,7 @@ export const HomePage: React.FC = () => {
             </p>
             <p className="text-title-lg font-bold text-on-surface">
               {primarySite
-                ? `${primarySite.name} (${primarySite.district}) · ${currentRisk ?? 'NO_DATA'}`
+                ? `${primarySite.name} (${primarySite.district})`
                 : t.vesselName}
             </p>
           </div>

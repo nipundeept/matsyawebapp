@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Anchor, ArrowRight, KeyRound, Lock, Phone, ShieldCheck } from 'lucide-react';
+import { Anchor, ArrowRight, FlaskConical, KeyRound, Lock, Phone, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError, forgotPasswordRequest } from '../services/api';
+import { isTesterSignInAvailable } from '../context/testerAuth';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, testerLogin } = useAuth();
+  const testerAvailable = isTesterSignInAvailable();
+  const [testerSubmitting, setTesterSubmitting] = useState(false);
 
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
@@ -38,6 +41,19 @@ export const LoginPage: React.FC = () => {
       setErrorMsg(extractApiError(err));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleTesterLogin = async () => {
+    setTesterSubmitting(true);
+    setErrorMsg(null);
+    try {
+      const session = await testerLogin();
+      navigate(session.setup_completed ? '/' : '/setup', { replace: true });
+    } catch (err) {
+      setErrorMsg(extractApiError(err));
+    } finally {
+      setTesterSubmitting(false);
     }
   };
 
@@ -249,6 +265,18 @@ export const LoginPage: React.FC = () => {
                 </form>
               )}
             </div>
+          )}
+
+          {testerAvailable && !forgotOpen && (
+            <button
+              type="button"
+              onClick={handleTesterLogin}
+              disabled={testerSubmitting}
+              className="w-full min-h-[48px] bg-amber-100 hover:bg-amber-200 text-amber-950 border-2 border-dashed border-amber-500 font-bold rounded-xl flex items-center justify-center gap-2 transition disabled:opacity-60"
+            >
+              <FlaskConical className="w-4 h-4" aria-hidden="true" />
+              <span>{testerSubmitting ? 'Signing in as tester...' : 'Tester sign-in (dev only)'}</span>
+            </button>
           )}
 
           <div className="pt-3 border-t border-slate-200 text-center space-y-2">

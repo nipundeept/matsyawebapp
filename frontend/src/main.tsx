@@ -3,7 +3,9 @@ import ReactDOM from 'react-dom/client';
 import 'leaflet/dist/leaflet.css';
 import { App } from './App';
 import './index.css';
-import { initAppStorage } from './utils/storage';
+import { applyDemoQueryParam } from './context/demoMode';
+
+applyDemoQueryParam();
 
 async function bootstrap() {
   await initAppStorage([
